@@ -6,6 +6,8 @@ import mdx from '@astrojs/mdx';
 import icon from 'astro-icon';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
+import rehypeKatex from 'rehype-katex';
+import remarkMath from 'remark-math';
 import remarkToc from 'remark-toc';
 import { localSmartyPants, localEmbedder, lightboxIndexer } from './src/lib/remark-plugins.mjs';
 
@@ -46,12 +48,14 @@ export default defineConfig({
     processor: unified({
       smartypants: true,
       remarkPlugins: [
+        remarkMath,
         localSmartyPants,
         localEmbedder,
         lightboxIndexer,
         [remarkToc, { heading: 'Contents' }],
       ],
       rehypePlugins: [
+        rehypeKatex,
         rehypeSlug,
         [
           rehypeAutolinkHeadings,

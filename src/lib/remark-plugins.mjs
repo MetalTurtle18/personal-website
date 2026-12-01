@@ -47,19 +47,57 @@ export function lightboxIndexer() {
 
 // 3. Custom Video Embedder (YouTube Example)
 export function localEmbedder() {
-  return (tree) => {
-    visit(tree, 'paragraph', (node) => {
-      if (node.children.length !== 1 || node.children[0].type !== 'text') return;
+  return (tree, file) => {
+    const isMdx = file?.extname === '.mdx' || file?.path?.endsWith('.mdx');
 
-      const text = node.children[0].value;
-      const youtubeMatch = text.match(
-        /^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]+)/
-      );
+    visit(tree, 'paragraph', (node) => {
+      if (node.children.length !== 1) return;
+
+      const child = node.children[0];
+      let text = null;
+      if (child.type === 'text') {
+        text = child.value;
+      } else if (
+        child.type === 'link' &&
+        child.children?.length === 1 &&
+        child.children[0].type === 'text' &&
+        child.url === child.children[0].value
+      ) {
+        text = child.url;
+      }
+
+      if (!text) return;
+
+      const youtubeMatch = text
+        .trim()
+        .match(/^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]+)/);
 
       if (youtubeMatch) {
         const videoId = youtubeMatch[1];
-        node.type = 'html';
-        node.value = `
+        if (isMdx) {
+          node.type = 'mdxJsxFlowElement';
+          node.name = 'div';
+          node.attributes = [{ type: 'mdxJsxAttribute', name: 'class', value: 'video-wrapper' }];
+          node.children = [
+            {
+              type: 'mdxJsxFlowElement',
+              name: 'iframe',
+              attributes: [
+                {
+                  type: 'mdxJsxAttribute',
+                  name: 'src',
+                  value: `https://www.youtube.com/embed/${videoId}`,
+                },
+                { type: 'mdxJsxAttribute', name: 'frameborder', value: '0' },
+                { type: 'mdxJsxAttribute', name: 'allowfullscreen', value: null },
+              ],
+              children: [],
+            },
+          ];
+          delete node.position;
+        } else {
+          node.type = 'html';
+          node.value = `
           <div class="video-wrapper">
             <iframe
               src="https://www.youtube.com/embed/${videoId}"
@@ -67,6 +105,7 @@ export function localEmbedder() {
               allowfullscreen
             ></iframe>
           </div>`;
+        }
       }
     });
   };

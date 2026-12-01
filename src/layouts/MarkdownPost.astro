@@ -1,6 +1,7 @@
 ---
 import Layout from './Layout.astro';
 import { Image } from 'astro:assets';
+import 'katex/dist/katex.min.css';
 
 interface Props {
   title: string;
@@ -282,6 +283,37 @@ const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
   .prose :global(pre code) {
     background: none;
     padding: 0;
+  }
+
+  .prose :global(.katex-display) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.25rem 0;
+  }
+
+  .prose :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.95rem;
+  }
+
+  .prose :global(th),
+  .prose :global(td) {
+    padding: 0.5rem 0.85rem;
+    border-bottom: 1px solid #e5e5e5;
+    text-align: left;
+  }
+
+  .prose :global(th) {
+    border-top: 2px solid #333;
+    border-bottom: 2px solid #333;
+    font-weight: 600;
+    color: #000;
+  }
+
+  .prose :global(tbody tr:last-child td) {
+    border-bottom: 2px solid #333;
   }
 
   .prose :global(blockquote) {

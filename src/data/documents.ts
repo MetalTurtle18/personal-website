@@ -15,4 +15,8 @@ export interface DocumentEntry {
  */
 export const documents: DocumentEntry[] = [
   { slug: 'meta-mesa-poster.pdf', r2Key: 'D%26D%20Table/meta-mesa-poster.pdf' },
+  {
+    slug: 'engs26-inverted-pendulum-report.pdf',
+    r2Key: 'Inverted%20Pendulum/ENGS_26_Final_Project_Report.pdf',
+  },
 ];
