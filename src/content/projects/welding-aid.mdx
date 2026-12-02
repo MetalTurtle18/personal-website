@@ -1,42 +1,196 @@
 ---
 title: 'Arcadia'
-pubDate: 2026-09-10
-# updateDate: 2026-01-25
+pubDate: 2026-12-01
+# updateDate: 2026-12-01
 chronoDate: 2025-08
-description: 'A safe welding training tool'
+description: 'A physical, electronic, safe TIG welding training tool'
 author: 'Dorian Kolis'
-featured: true
-draft: true
+featured: false
+draft: false
 image:
   url: 'https://r2bucket.dekolis.com/arcadia-welder/arcadia-welder_paint.png'
-  alt: 'The Astro logo on a dark background with a pink glow.'
+  alt: 'A sanded and painted blue 3D-printed mock TIG welding torch resting on a white surface.'
 ---
 
 import Figure from '../../components/Figure.astro';
 import ImageGrid from '../../components/ImageGrid.astro';
 
-This is my "Into to Engineering" project, a device I developed in response to an open-ended prompt to create something to help people.
+This was my "Intro to Engineering" (ENGS 21) group project at Dartmouth in Summer 2025, built in response to an open-ended prompt to create something to help people. Within our four-person group, I handled most of the 3D CAD, electronics design and assembly, and software. You can view our [final report](/document/arcadia-final-report.pdf) and [presentation slides](/document/arcadia-presentation.pdf) for the full course writeup.
 
 Welding is a vital skill that allows for many manufacturing possibilities, but the learning curve is steep and requires a lot of time with an expert teacher. In college machine shops, Tungsten Inert Gas (TIG) welding is often taught to those interested in broadening their manufacturing capabilities, as it is the most flexible type of welding. Unfortunately, TIG welding consumes gas, metal, filler, and electricity (up to $100 per hour) during every weld and requires many hours of repetitive practice on potentially dangerous equipment under the supervision of an expert to perfect the proper rhythm for making clean welds.
+
+**Arcadia** allows new welding students to practice the welding rhythm safely and independently using fewer materials and supplementing traditional welding training. It consists of a mock TIG torch that measures relative distance to the surface and work angle using an inertial measurement unit and infrared reflectance sensor, giving feedback on the quality of the user's welding motion through a haptic motor and LEDs.
 
 # Contents
 
 # Specifications
 
+Before committing to a design, we looked at existing simulators. Commercial AR welding rigs run $35,000--$90,000 with ongoing software subscriptions, and even a consumer VR headset (~$1,000 with software) we tested in the machine shop was better at teaching safety rules than actual hand feel. We also surveyed roughly 50 college machine shops (receiving 9 responses), which confirmed interest in a low-cost, zero-setup training aid priced around $100--$500.
+
+<Figure
+  src="https://r2bucket.dekolis.com/arcadia-welder/vr-testing.jpg"
+  alt="Testing a Meta Quest 3 VR headset with welding training software in the machine shop."
+  caption="Testing ToolingU VR welding lessons in the machine shop"
+  width="65%"
+/>
+
+From there, we set six key specifications:
+
+| Specification | Target | Prototype Status |
+| :--- | :--- | :--- |
+| **No high voltage** | Below 12 V DC | **Met** --- 5 V max over USB |
+| **No high temperatures** | Minimal (&lt;10 °C) rise above ambient | **Met** --- no heating elements |
+| **Low cost** | &lt;$100 to manufacture, &lt;$300 retail | **Partial** --- prototype exceeded $100; &lt;$100 projected at scale |
+| **Low energy usage** | 5-hour internal battery life | **Partial** --- no battery installed, but power math fits ~760 mAh |
+| **Easy to use** | Match a real TIG torch size &amp; grip | **Conditionally met** --- verified with testers (&lt;15-tester goal) |
+| **Provides feedback** | Teach TIG work angle &amp; standoff | **Conditionally met** --- positive results, small sample size |
+
 # Prototypes
+
+## Initial Prototypes
+
+The first physical prototype was a 3D-print pulled directly from an early handle sketch. It was meant to test comfort, but we quickly learned from testers that it was completely the wrong shape for a welding torch. That made us change our size target to simply mimic a real TIG torch as closely as possible.
+
+The next prototype tried to solve the problem without any electronics. The idea was to use a paint marker inside a 3D-printed torch housing and get feedback by looking at the "puddles" drawn on paper. It was ultra-low cost and beautifully simple, but it overlooked a major concern of welding: touching the tip of the torch to the surface is dangerous and a bad habit. We wanted to avoid anything that might reinforce that habit, so we moved on.
+
+<ImageGrid lightbox="early-prototypes" width="80%">
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/proto-grip.jpg"
+    alt="A hand holding a blocky bright pink 3D-printed handle prototype."
+    caption="First 3D-printed grip prototype"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/proto-marker.jpg"
+    alt="A gray 3D-printed torch housing holding a green paint marker tip."
+    caption="Zero-electronics paint marker prototype"
+  />
+</ImageGrid>
+
+## Sensor Pivot
+
+The first sensor I intended to use was a 9 degree-of-freedom (DOF) inertial measurement unit (IMU), the BNO055 (3-axis accelerometer, gyroscope, and magnetometer). I planned to use it for two things: determining absolute orientation via its on-chip fusion mode, and tracking position by double-integrating linear acceleration.
+
+Orientation worked with minimal effort---even driving a live 3D torch visualizer on a laptop---but tracking position by double integration was not feasible. When we logged acceleration against camera-tracked ground truth, small sensor noise caused the integrated velocity curve to drift steadily downward, leaving the estimated position completely uncorrelated with actual movement.
+
+<ImageGrid lightbox="accel-test">
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/accel-setup.png"
+    alt="Testing the BNO055 accelerometer next to a ruler while logging data on a laptop."
+    caption="Logger Pro and camera test rig for the BNO055"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/accel-plot.png"
+    alt="Three stacked plots showing acceleration spikes, steady downward velocity drift, and uncorrelated estimated vs. true position."
+    caption="Double-integration drift: velocity trends downward and estimated position diverges from ground truth"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/bno055-visualizer.jpg"
+    alt="A taped-up blue torch prototype wired to a laptop displaying a live 3D orientation model of the torch."
+    caption="Live 3D orientation visualizer driven by the BNO055"
+  />
+</ImageGrid>
+
+To measure distance from the surface instantaneously without drift, we moved on to an **RPR220 IR reflectance sensor** (an IR LED and phototransistor in a single compact package) mounted in the torch head.
+
+## Validating the Orientation Metric
+
+We also wanted to verify our assumption that torch orientation actually correlates with welding quality. We mounted the BNO055 onto a real welding torch and logged work angle while an experienced welding instructor and a beginner ran real welding motions. The instructor held an extremely consistent angle throughout, while the beginner drifted up and down, confirming that orientation consistency is a meaningful skill that improves with practice.
+
+<ImageGrid lightbox="validation">
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/real-weld-setup.png"
+    alt="A BNO055 IMU taped to a real TIG welding torch over metal practice coupons in the machine shop."
+    caption="Logging orientation data on a real TIG torch"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/hutch-vs-willa.png"
+    alt="Line graph of working angle over time showing an experienced welder holding a steady line around -60 degrees while a beginner drifts between -90 and -110 degrees."
+    caption="Work angle over time: experienced instructor Hutch (steady) vs. beginner Willa (drifting)"
+  />
+</ImageGrid>
 
 # Final Design
 
+https://youtu.be/xEjv1cKZu7c
 
-<ImageGrid>
+## Mechanical Design
+
+Using 3D printing for rapid prototyping, I went through many shell revisions to pack all the electronics into a realistic torch silhouette without pinching wires. The final housing is a two-part clamshell secured with M3 heat-set inserts and bolts, with the RPR220 recessed into the head and two LEDs visible along the top of the barrel. We also experimented with sanding, filler, and paint on a prototype shell to get a feel for a finished, injection-molded surface.
+
+<ImageGrid lightbox="final-design">
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/iterations-lineup.png"
+    alt="Six teal 3D-printed torch housing revisions lined up side by side showing internal pocket changes."
+    caption="Iterations on the 3D-printed shell"
+  />
   <Figure
     src="https://r2bucket.dekolis.com/arcadia-welder/diagram.png"
-    alt="alt"
+    alt="Exploded CAD diagram of Arcadia labeling the 2-part 3D-printed body, M3 heat-set inserts and bolts, BNO055 IMU, RPR220 IR reflectance sensor, WS2812 RGB LEDs, DRV2605L haptic driver, haptic motor, and Adafruit QT Py RP2040."
+    caption="Exploded CAD diagram of internal components"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/internals-v3.jpg"
+    alt="Open and closed V3 teal 3D-printed Arcadia torch showing the packed electronics and wiring."
+    caption="Physical internals of the V3 prototype"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/arcadia-welder_paint.png"
+    alt="A sanded and painted blue 3D-printed mock TIG welding torch resting on a white surface"
+    caption="Finished painted shell"
+  />
+</ImageGrid>
+
+## Electronics & Software
+
+The torch runs CircuitPython on an **Adafruit QT Py RP2040**, powered over 5 V USB-C.
+
+* **Inputs:** The **BNO055 IMU** reports real-time torch orientation (pitch and roll), while the **RPR220 IR reflectance sensor** measures standoff distance over a white Teflon practice sheet (taking quick lit/unlit readings to cancel out ambient room light). IMU calibration offsets are saved to onboard non-volatile memory so the torch stays calibrated across power cycles.
+* **Outputs:** Two **WS2812 RGB LEDs** mounted on top of the torch turn green or red to indicate whether each orientation axis is within the target window. When orientation and standoff distance are all in range at the same time, a **DRV2605L haptic driver** pulses a small vibrating disc motor inside the grip.
+
+From datasheet draws, the system uses roughly 562 mW on average (about a 760 mAh Li-Ion battery for our 5-hour target). Integrating a battery was lower priority than getting the sensors and feedback working, so the prototype stays tethered over USB.
+
+<Figure
+  src="https://r2bucket.dekolis.com/arcadia-welder/bench-electronics.jpg"
+  alt="BNO055 IMU, DRV2605L haptic driver, mini vibrating motor, and QT Py RP2040 wired up flat on a sheet of paper alongside hand-drawn resistor notes."
+  caption="Bench wiring of the electronics prior to packaging"
+  width="60%"
+/>
+
+<ImageGrid lightbox="live-feedback" width="85%">
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/live-demo-red-green.jpg"
+    alt="A hand holding the teal Arcadia torch over a white sheet with one LED glowing red and one glowing green."
+    caption="Live LED feedback (one axis in range, one off)"
   />
   <Figure
     src="https://r2bucket.dekolis.com/arcadia-welder/in-use.png"
-    alt="alt"
+    alt="A right hand holding the teal Arcadia torch over a white surface with both green LEDs illuminated."
+    caption="Both orientation axes in range"
+  />
+</ImageGrid>
+
+# Testing & Results
+
+We ran a small trial with five beginner testers across four supervised welding sessions: a control group (n = 3) that learned strictly with traditional shop practice, and an experimental group (n = 2) that completed two baseline sessions first and then practiced with Arcadia for at least 30 minutes right before their third and fourth sessions.
+
+Testers submitted their best and worst aluminum plates from each session, and we measured the minimum and maximum distance between puddles along each bead to score consistency. The experimental group showed faster improvement in puddle consistency after adding Arcadia, though with only five testers we would need a larger sample size to confirm that result.
+
+<ImageGrid lightbox="testing" width="85%">
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/plate-willa.png"
+    alt="Welded aluminum plate with annotations marking Stack of Dimes, bead Width, and Min and Max puddle spacing."
+    caption="Annotated test plate (beginner weld)"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/arcadia-welder/plate-hutch.png"
+    alt="Consistent welded aluminum plate with annotations marking Stack of Dimes, Width, Min, and Max spacing."
+    caption="Annotated reference plate (experienced welder)"
   />
 </ImageGrid>
 
 # Future Plans
+
+* **Smart filler rod:** TIG welding is two-handed---adding a mock filler rod to track dabbing rhythm alongside torch motion.
+* **Left-handed support & ring LEDs:** Currently the orientation targets are right-handed only and left-handed users cannot see the top LEDs; a wrap-around LED ring and handedness toggle would fix both.
+* **Battery & custom PCB:** Integrating a ~760 mAh Li-Ion battery and consolidating the breakouts onto one custom board to make the torch wireless and easier to assemble.
+* **More weld modes & injection molding:** Expanding beyond flat TIG coupons to corners, pipes, and MIG angles, and moving from 3D printing to injection molding if produced at scale.

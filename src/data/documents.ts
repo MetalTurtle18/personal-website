@@ -15,4 +15,6 @@ export interface DocumentEntry {
  */
 export const documents: DocumentEntry[] = [
   { slug: 'meta-mesa-poster.pdf', r2Key: 'D%26D%20Table/meta-mesa-poster.pdf' },
+  { slug: 'arcadia-final-report.pdf', r2Key: 'arcadia-welder/The_Engimanearing_Final_Report.pdf' },
+  { slug: 'arcadia-presentation.pdf', r2Key: 'arcadia-welder/Final%20Presentation.pdf' },
 ];
