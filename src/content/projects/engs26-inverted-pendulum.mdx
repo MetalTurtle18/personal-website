@@ -1,0 +1,201 @@
+---
+title: 'Inverted Pendulum Car'
+pubDate: 2026-11-30
+chronoDate: 2025-11-01
+description: 'Characterizing a motorized inverted pendulum cart and building a pure analog op-amp lead-lag controller on a breadboard.'
+summary: 'For my ENGS 26 control systems final project, my lab partner and I characterized a physical inverted pendulum cart from first principles and bench measurements, then designed and built an analog op-amp lead-lag compensator on a breadboard to stabilize it without a microcontroller.'
+author: 'Dorian Kolis'
+featured: true
+draft: false
+image:
+  url: 'https://r2bucket.dekolis.com/Inverted%20Pendulum/cart-cover2.JPG'
+  alt: 'An inverted pendulum cart with a vertical rod mounted on a motorized wheeled base.'
+---
+
+import Figure from '../../components/Figure.astro';
+import ImageGrid from '../../components/ImageGrid.astro';
+
+This was my final project for ENGS 26 (Control Theory) at Dartmouth, built with my lab partner. The motorized cart chassis, pendulum, angle sensor, and power amplifier were provided as lab hardware, and our job was to take an unknown, inherently unstable physical system from characterization all the way to a working closed-loop controller using only analog op-amps, resistors, and capacitors on a breadboard.
+
+This article is an abridged version of the final report we wrote for the class. It includes all the math and calculations we did to model the system. I got a bit carried away in LaTeX while writing it and made all the diagrams by hand with TikZ and CircuiTikZ. See the full report [here](/document/engs26-inverted-pendulum-report.pdf).
+
+# Contents
+
+# Goal & Specifications
+
+Balancing an inverted pendulum is a classic controls problem because the open-loop system is naturally unstable. Before modeling or building anything, we came up with the following specifications based on the assignment description and our own opinions:
+
+* The closed-loop system must be stable with no steady-state error
+* The transient response to a step input must settle within 1 second and have a damping ratio above 50%
+* The motor power amplifier and the operational amplifiers should not be saturated
+* The system reduces response to any disturbances and is robust to model uncertainty
+* The system must have at least 6 dB gain margin and 30 degrees phase margin
+
+We structured the cart and controller as a standard negative-feedback system where $R(s)$ is the reference balance voltage input, $C(s)$ is our analog compensator, $A(s)$ is the unity-gain power amplifier, $G(s)$ is the motor-and-cart plant, and $H(s)$ is the angle sensor feeding back into the summing junction.
+
+<Figure
+  src="https://r2bucket.dekolis.com/Inverted%20Pendulum/control-block-diagram.png"
+  alt="Closed-loop control system block diagram showing reference R(s), error E(s), compensator C(s), power amplifier A(s), plant G(s), output Theta(s), and feedback sensor H(s)."
+  caption="Feedback loop architecture used to model and tune the cart"
+  width="85%"
+/>
+
+# Modeling & System Identification
+
+Before trying to control the inverted pendulum car, we needed to model it. We created a linear model to represent the angle of the pendulum from vertical when a force $u(t)$ is applied to the car (this will help us later when the force comes from motor torque).
+
+## Mechanical Model
+
+We started from a free-body diagram of the cart ($M = 3.2\text{ kg}$) and pendulum ($m = 0.00975\text{ kg}$, length $L = 0.5\text{ m}$, wheel radius $r = 1.875\text{ in}$) under an applied horizontal force $u(t)$.
+
+<Figure
+  src="https://r2bucket.dekolis.com/Inverted%20Pendulum/free-body-diagram.png"
+  alt="Free-body diagram of the cart of mass M with wheel radius r and horizontal input force u, supporting a pendulum of mass m and length L at angle theta from vertical."
+  caption="Cart and pendulum free-body diagram"
+  width="75%"
+/>
+
+Writing out the horizontal and vertical force equilibria for both masses and linearizing for small angles around the upright position ($\sin\theta \approx \theta$, $\cos\theta \approx 1$, $\theta^2 \approx 0$) simplifies down to a second-order differential equation relating input force $u(t)$ to pendulum angle $\theta(t)$. Refer to the [full report](/document/engs26-inverted-pendulum-report.pdf) for all of the math.
+
+Taking the Laplace transform gives the force-to-angle transfer function:
+
+$$
+\frac{\Theta(s)}{U(s)} = -\frac{1}{MLs^2 - (Mg + mg)}
+$$
+
+## Sensor Characterization
+
+Next, we needed the sensor gain $H(s)$ in volts per radian. We stabilized the pendulum at its vertical balance point ($0\text{ rad}$) and measured the sensor's center output voltage at $-1.85\text{ V}$, which also gave us our constant reference setpoint $R(s) = -1.85\text{ V}$.
+
+From there, we manually displaced the pendulum across 13 discrete positions to the left and right of the balance point at $1\text{ V}$ intervals, measuring the physical arc length $l$ from center at each point and converting to radians via $\theta = \frac{l}{r}$. Plotting voltage against angle gave a clean linear curve with slope $H(s) = 436.5\text{ V/rad}$, which became our model sensor gain.
+
+<Figure
+  src="https://r2bucket.dekolis.com/Inverted%20Pendulum/sensor-characterization-plot.png"
+  alt="Scatter plot of sensor output voltage versus pendulum angular displacement in radians with linear fit y = 436.51x - 1.9163."
+  caption="Static sensor calibration curve (436.5 V/rad)"
+  width="80%"
+/>
+
+## Drive System Characterization
+
+The next step was characterizing the drive system by finding the linear force (in Newtons) exerted by the cart’s wheels. Since our overall objective was to stabilize an inverted pendulum, which requires fast, short, high-acceleration movements, not steady-state velocity, the key parameter to find here is the initial force generated when the motor starts from rest. This force is necessary to derive the system’s actuator gain, Kt (in N/V), a key component of the system’s transfer function.
+
+Using an ammeter and oscilloscope, we measured the initial inrush current when $3.49\text{ V}$ was applied to the stationary motor: $1.265\text{ A}$. Interpolating that against the motor datasheet's torque-current curve gave a motor torque of $6.3886\text{ oz-in}$. Multiplying through the $4:1$ ($60:15$) belt ratio to the axle ($0.1804\text{ Nm}$) and dividing by the wheel radius ($0.047625\text{ m}$) yielded an initial linear force of $3.786\text{ N}$ at $3.49\text{ V}$, or an actuator gain of $K_t \approx 1.084\text{ N/V}$.
+
+Combining the drive gain with the mechanical model gave us our complete voltage-to-angle plant transfer function:
+
+$$
+G(s) = \frac{\Theta(s)}{V_m(s)} = -\frac{K_t}{MLs^2 - (Mg + mg)}
+$$
+
+# Compensator Design
+
+With $G(s)$ and $H(s)$ pinned down, we dropped the system into MATLAB's `sisotool` to shape the root locus and Bode response before translating the compensator into real op-amp circuits.
+
+```matlab
+L = 0.5;        % m
+m = 0.00975;    % kg
+M = 3.2;        % kg
+g = 9.8;        % m/s^2
+Ka = 1;         % power amp gain
+Kt = 1.0838;    % N/V
+Ks = 434.8;     % V/rad
+Kp = 1; Ki = 0; Kd = 0;
+setpoint = -1.85; % From sensor characterization
+
+A = tf(Ka, 1);                              % power amp
+G = tf(-Kt, [M * L, 0, -M * g - m * g]);    % plant
+H = tf(Ks, 1);                              % sensor
+C = tf([Kd, Kp, Ki], [1, 0]);
+
+sisotool(A * G, C, H, setpoint);
+```
+
+Starting with a unity-gain proportional controller ($K_p = 1$, $K_i = 0$, $K_d = 0$) showed what we already knew: the closed-loop system remained unstable, with the step response shooting off toward infinity.
+
+<Figure
+  src="https://r2bucket.dekolis.com/Inverted%20Pendulum/sisotool-uncompensated.png"
+  alt="MATLAB SISOtool window showing the Bode plot, root locus with an unstable right-half-plane pole, and diverging step response of the uncompensated cart."
+  caption="Uncompensated system analysis in MATLAB SISOtool"
+  width="85%"
+/>
+
+## First Iteration: PID Controller
+
+We knew from our specifications that we needed zero steady-state error, which requires an integrator ($K_i$). We also knew the system needed significant stabilization, which a derivative ($K_d$) term provides. We tuned this PID controller using the root locus method within MATLAB’s
+SISOtool:
+1. We first added the integrator pole at the origin ($1/s$) to satisfy the steady-state error requirement.
+2. We then added the the derivative term, which introduces two zeros. We iteratively placed these zeros on the real axis to pull the unstable root locus branches from the right-half plane into the left-half plane.
+3. After shaping the locus, we adjusted the overall gain to place the dominant closedloop poles within the LHP and at a location that satisfied our transient response specifications (damping ratio $\zeta > 0.5$ and a settling time of $\approx 1$ second). The resulting gains ($K_p$, $K_i$ , $K_d$) were derived using the SISOtool compensator equation and then used to calculate the resistor and capacitor values.
+
+On the breadboard, the ideal PID controller actually balanced the pendulum right away and recovered from pokes in under a second. However, the physical implementation revealed a critical flaw. The derivative term, $K_ds$, had an infinitely high gain at high frequencies. This caused the controller to amplify high-frequency sensor noise, resulting in severe motor ‘jitters’ at steady state. We set out to address this issue in the next iteration of our compensator.
+
+## Second Iteration: PID with Derivative Filter (Lead-Lag Compensator)
+
+To kill the high-frequency noise amplification, we switched from an ideal PID to a lead-lag topology by adding a $1\text{ k}\Omega$ input stop resistor ($R_1$) and a $68\text{ k}\Omega$ feedback resistor across $C_2$ and $R_2$. That immediately stopped the jitters and let the cart sit still at steady state, *but* the disturbance recovery became way too sluggish.
+
+Our lab instructor, Bob Barry, suggested separating the compensator poles by at least a decade and recalculating the component values. Re-tuning in SISOtool with the wider pole spacing gave us our final lead-lag compensator:
+
+$$
+C(s) = K \frac{(s - z_1)(s - z_2)}{(s - p_1)(s - p_2)}
+$$
+
+**Calculated Properties of the Lead-Lag Compensator**
+
+| Parameter | Value ($\text{rad/s}$) |
+| :--- | :--- |
+| Zero 1 (lag) | $0.7856$ |
+| Zero 2 (lead) | $6.2957$ |
+| Pole 1 (lead) | $30.2502$ |
+| Pole 2 (lag) | $0.3627$ |
+| **Gain ($K_c$)** | **$3.14$** |
+
+**Nominal vs. Measured Component Values**
+
+| Component | Nominal Value | Measured Value |
+| :--- | :--- | :--- |
+| *Resistors* | | |
+| $R_1$ | $6.8\text{ k}\Omega$ | $6.816\text{ k}\Omega$ |
+| $R_2$ | $28.6\text{ k}\Omega$ | $33.23\text{ k}\Omega$ |
+| $R_3$ | $260\text{ k}\Omega$ | $255.65\text{ k}\Omega$ |
+| $R_4$ | $540\text{ k}\Omega$ | $543.5\text{ k}\Omega$ |
+| $R_5$ | $1.5\text{ k}\Omega$ | $1.497\text{ k}\Omega$ |
+| $R_6$ | $1.0\text{ k}\Omega$ | $0.997\text{ k}\Omega$ |
+| *Capacitors* | | |
+| $C_1$ | $4.7\ \mu\text{F}$ | $4.85\ \mu\text{F}$ |
+| $C_2$ | $4.7\ \mu\text{F}$ | $4.78\ \mu\text{F}$ |
+
+<ImageGrid lightbox="schematics">
+  <Figure
+    src="https://r2bucket.dekolis.com/Inverted%20Pendulum/pid-schematic.png"
+    alt="Op-amp schematic of the initial ideal PID controller with input capacitor C1 and resistor R1, feedback network R2 and C2, and inverting gain stage R3 and R4."
+    caption="Iteration 1: Ideal PID op-amp schematic"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/Inverted%20Pendulum/lead-lag-schematic.png"
+    alt="Op-amp schematic of the final lead-lag controller adding stop resistor R1 in series with C1, parallel resistor R3, and parallel damping resistor R4 across R2 and C2."
+    caption="Final design: Lead-lag op-amp schematic"
+  />
+</ImageGrid>
+
+# Results & Takeaways
+
+With the recalculated lead-lag circuit wired up on the breadboard, the cart met every specification we set at the start:
+
+- **Stable without jitters:** Zero steady-state error and smooth holding behavior once upright
+- **Fast, well-damped transient response:** Settled in $\approx 0.91\text{ s}$ with damping above 50% in SISOtool
+- **No saturation:** Both the op-amps and motor power amplifier stayed within their linear ranges
+- **Comfortable margins:** $35.8^\circ$ phase margin (target: $30^\circ$) and $19.5\text{ dB}$ gain margin (target: $6\text{ dB}$)
+
+<Figure
+  src="https://r2bucket.dekolis.com/Inverted%20Pendulum/sisotool-final-lead-lag.png"
+  alt="MATLAB SISOtool window for the final lead-lag compensator showing 19.5 dB gain margin, 35.8 degree phase margin, root locus poles in the left-half plane, and a 0.91 second step response."
+  caption="Final Lead-Lag SISOtool Bode, root locus, and step response"
+  width="85%"
+/>
+
+I wasn't able to track down clean photos of the final bench setup, but I did find an in-progress clip I sent to a friend (with whom I built a linear rail-based inverted pendulum in high school)---it's blurry, recorded sideways, barely even shows the cart, and ends with it crashing into a wall, *but* you can see it balancing the pendulum in the middle!
+
+https://youtu.be/qYC0JdRfc9k
+
+One fun quirk remained on the real hardware: at steady state, even if the pendulum is balanced, the cart tends to slowly drift the way it initially moved to balance. This doesn’t cause any real problems to the balance of the pendulum because there is no acceleration and so no force on the cart, but it is undesirable. Adding a small deadband around the balanced sensor voltage could be the next step to lock it in place.
