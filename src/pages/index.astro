@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import { PREVIEW } from 'astro:env/client';
+import { Image } from 'astro:assets';
 import Layout from '../layouts/Layout.astro';
 import ContentCard from '../components/ContentCard.astro';
 
@@ -29,9 +30,12 @@ const hasFeaturedContent = featuredPosts.length > 0 || featuredProjects.length >
 <Layout title="Home">
   <div class="profile">
     <div class="headshot">
-      <img
+      <Image
         src="https://r2bucket.dekolis.com/Index/IMG_1366%20sq.jpg"
         alt="Headshot of Dorian Kolis at Beitou Hot Springs in Taiwan"
+        inferSize={true}
+        loading="eager"
+        fetchpriority="high"
       />
     </div>
     <h1>{name}</h1>

@@ -46,7 +46,13 @@ const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
     {
       image && (
         <div class="hero-image">
-          <Image src={image.url} alt={image.alt} inferSize={true} fetchpriority="high" />
+          <Image
+            src={image.url}
+            alt={image.alt}
+            inferSize={true}
+            loading="eager"
+            fetchpriority="high"
+          />
         </div>
       )
     }

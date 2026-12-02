@@ -88,6 +88,8 @@ export function localEmbedder() {
                   name: 'src',
                   value: `https://www.youtube.com/embed/${videoId}`,
                 },
+                { type: 'mdxJsxAttribute', name: 'title', value: 'YouTube video player' },
+                { type: 'mdxJsxAttribute', name: 'loading', value: 'lazy' },
                 { type: 'mdxJsxAttribute', name: 'frameborder', value: '0' },
                 { type: 'mdxJsxAttribute', name: 'allowfullscreen', value: null },
               ],
@@ -101,6 +103,8 @@ export function localEmbedder() {
           <div class="video-wrapper">
             <iframe
               src="https://www.youtube.com/embed/${videoId}"
+              title="YouTube video player"
+              loading="lazy"
               frameborder="0"
               allowfullscreen
             ></iframe>
