@@ -1,0 +1,131 @@
+---
+title: 'Personal Website (this one!)'
+pubDate: 2026-12-02
+# updateDate: 2026-01-25
+description: 'Custom-built site with no-js-by-default with Astro.build'
+summary: 'How I built my personal portfolio site with Astro 7, Cloudflare R2, custom remark/rehype plugins, and a dual preview/production deployment pipeline after five years of stalled attempts.'
+author: 'Dorian Kolis'
+featured: false
+draft: false
+image:
+  url: 'https://r2bucket.dekolis.com/this-website/hero.png'
+  alt: 'Screenshot of the dekolis.com homepage showing the navigation bar, headshot, bio, and featured project cards.'
+---
+
+import Figure from '../../components/Figure.astro';
+import ImageGrid from '../../components/ImageGrid.astro';
+
+This article is about how I built (and am building) this personal portfolio website. It will probably continue to be updated for a long time as I add features when I need them. Who knows, the whole site may change one day.
+
+# Contents
+
+# Motivation
+
+I have tried to build a portfolio website several times over the last five or so years (this will be obvious by the multiple "personal website" repositories littering my GitHub profile and the graveyard branch in this repo). I continued to fail to build enough momentum to keep going and publish it. One reason is the difficulty in writing content for the site, about which I poured my brain out [in this article](/blog/writing-project-articles).
+
+I came into the latest iteration with a clear goal: whatever I start, I must see through to publish _something_ because I'm getting to the point where I need to be able to share the things I have done. I had tried pure html/css, Next.js, Svelte, and other things before. I found Astro this time, and I liked it because it can stay out of the way and let me create the site without a ton of training wheels (and when I do it that way, it makes a point to not introduce a bunch of bloat). And it allows all the fancy js framework things if I decide I need them one day in the future.
+
+I did some thinking and writing about how I would keep up writing articles, and that is going alright as I type this. Once I had those two components---the tech and the mental strategy---I could publish something that I am now comfortable sharing in its early state.
+
+# Architecture: Static Everything & Zero-JS by Default
+
+Those earlier attempts (`old-main` and `svelte-grave` in this repository's git history) mostly stalled out for the same reason: without AI tools around to speed up the boilerplate, I never had enough time to get them rolling. I actually enjoyed building React components and tinkering with frameworks, yet dealing with a full reactive web app never felt right for a personal portfolio. Every time I opened one of those projects to add content, I ended up fighting framework wiring instead of writing.
+
+<Figure
+  src="https://r2bucket.dekolis.com/this-website/svelte-grave.png"
+  alt="Screenshot or git branch view of the abandoned SvelteKit portfolio attempt in the svelte-grave branch."
+  caption="The svelte-grave branch: an earlier SvelteKit 2 attempt that stalled before any real content shipped"
+  width="85%"
+/>
+
+When I restarted in October 2025 with Astro (probably suggested by Gemini, though I can't quite remember), the whole workflow clicked immediately because it puts writing Markdown articles at the center. A month later I stripped out `@astrojs/svelte` completely (`84676c5`) and never missed having a client-side framework. If I ever want an interactive React component for a future project writeup, Astro Islands are still right there waiting, but for now it stays plain static HTML and CSS (and bit of JS for links and lightbox).
+
+That same bias shaped the look of the site. I have grown pretty annoyed at bloated, slow, clunky websites, so I kept the design intentionally bare and fast: plain white cards, clean spacing, [Outfit](https://fonts.google.com/specimen/Outfit?preview.script=Latn) for prose, emerald green (`#047857`) accents, drop caps on opening paragraphs, and JetBrains Mono (which I have always liked) for code and metadata tags. I have seen some some sites with cool gimmicks that aren't super slow and clunky, and I will probably upgrade my site at some point using AI to help.
+
+Under the hood, everything compiles statically on Astro 7:
+
+- **Typed content collections (`src/content.config.ts`):** Both `blog` and `projects` share a Zod schema requiring `title`, `description`, and `pubDate`, with optional `summary`, `updateDate`, `chronoDate`, `image`, `featured`, and `draft` flags (at the time of writing; I will likely add more, such as tags, in the future).
+- **Custom `unified()` Markdown/MDX pipeline (`astro.config.mjs`):** Configured with `@astrojs/markdown-remark` and `@astrojs/mdx`, chaining `remarkMath`, `localSmartyPants`, `localEmbedder`, `lightboxIndexer`, and `remark-toc` on the remark side, plus `rehypeKatex`, `rehypeSlug`, and `rehypeAutolinkHeadings` on the rehype side (AI helped a lot in writing these plugins so I didn't have to touch JS/TS, althought I did write the lightbox ID parser and assigner by hand, where I relived the joy of coding before that was stripped away from us).
+- **Build-time image optimization (`astro:assets`):** Pages, cards, and `<Figure>` components pass remote R2 URLs to Astro's `<Image inferSize={true} />`, which probes image dimensions and generates responsive WebP variants via `sharp` at build time rather than shipping oversized originals to visitors (another Astro pro---but I don't love my current workflow requiring custom components in `.mdx` files).
+
+<Figure
+  src="https://r2bucket.dekolis.com/this-website/pipeline-diagram.svg"
+  alt="Architecture diagram showing Markdown/MDX collections, documents.ts, and Cloudflare R2 feeding into the Astro 7 unified build pipeline, then deploying to Netlify preview and GitHub Pages production."
+  caption="End-to-end content, build, and dual-deployment architecture. This diagram was made with AI. It is correct, though."
+  width="100%"
+/>
+
+# Authoring & Reader UX Details
+
+A lot of the small custom touches in `src/lib/remark-plugins.mjs` and `src/layouts/MarkdownPost.astro` exist purely to make writing project logs less annoying without giving up nice reader features:
+
+- **Chronological dating (`chronoDate`):** Because I am catching up on projects from years ago (like [Meta Mesa](/projects/dnd-table) from 2023 or [Arcadia](/projects/welding-aid) from 2025), sorting strictly by `pubDate` scrambles the timeline. Adding `chronoDate` lets `/projects` and the homepage sort by when the engineering actually happened, while rendering a clear notice banner at the top of the article (I think I might still change how the different dates appear on the project overview page).
+- **Monospace-friendly typography (`localSmartyPants`):** Converts `---` to em dashes, `--` to en dashes, and `...` to ellipses at build time so the raw Markdown source stays clean in a monospace editor (again something that I believe vanilla markdown does but that I had to write a plugin for since I am using all mdx now).
+- **Zero-ceremony embeds & TOC:** Placing `# Contents` automatically generates a table of contents via `remark-toc`, and pasting a bare YouTube link on its own line (`localEmbedder`) turns it into a responsive 16:9 embed.
+- **Copyable section permalinks:** Every heading gets an anchor icon from `rehype-autolink-headings`; clicking it copies the section URL to the clipboard, flashes a `Copied URL` badge, and highlights the jumped-to heading via CSS `:target`.
+
+<ImageGrid lightbox="ux-features" width="90%">
+  <Figure
+    src="https://r2bucket.dekolis.com/this-website/lightbox-open.jpeg"
+    alt="Article image opened in the dark native dialog lightbox showing its caption, navigation arrows, and position indicator."
+    caption="Native &lt;dialog&gt; lightbox with caption, keyboard/swipe navigation, and group position counter"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/this-website/heading-anchor-target.png"
+    alt="Close-up of an article heading showing the anchor link, Copied URL badge, green :target highlight, and chronoDate notice."
+    caption="Click-to-copy heading anchors, :target highlight, and the chronoDate notice"
+  />
+</ImageGrid>
+
+Getting images and lightboxes right took a couple of detours. I first built an `<ImageGrid>` component in MDX paired with a zero-dependency native `<dialog>` lightbox. Shortly after, I tried replacing MDX grids with a remark plugin that parsed adjacent Markdown image lines into CSS-column masonry grids. That remark parser was prototyped by Claude Opus 5, and after 25 minutes I had something that worked---except the generated JavaScript was a tangled mess I could barely decipher.
+
+I ended up throwing the remark image parser away and pivoting back to explicit `<Figure>` and `<ImageGrid>` Astro components in `.mdx` files. To keep the lightbox clean without manually tagging every image, I wrote `lightboxIndexer` in `src/lib/remark-plugins.mjs` by hand: it walks the MDX AST, assigns a shared random hex `lightbox-id` to every `<Figure>` inside an `<ImageGrid>` (unless an explicit `lightbox` prop is given), and isolates standalone figures into their own single-image lightboxes. As I said before, I don't love writing JSX tags inside articles, and I may eventually move back to plain `.md` files if I can design an equally clean syntax for it.
+
+# Media Hosting: From Sanity + Cloudinary to Cloudflare R2
+
+As soon as I started adding high-resolution photos and multi-megabyte engineering reports, I decided I wasn't going to commit binary assets into Git. My first attempt to store these elsewhere used Cloudinary for images and Sanity CMS with an embedded `studio/` subproject to manage downloadable PDFs behind `/document/[slug].ts`. This was an AI suggestion from an agent that did not really know what it was doing---spinning up a full headless CMS and maintaining a `studio/` app just to host some PDFs and images for my personal website was absurd overhead.
+
+In the summer, I ripped out Sanity and Cloudinary entirely and moved all media into a public Cloudflare R2 bucket behind `https://r2bucket.dekolis.com`. Now adding a PDF like our [ENGS 26 report](/document/engs26-inverted-pendulum-report.pdf) is just uploading the file to R2 and adding a single line to `src/data/documents.ts`, which `/document/[slug].ts` proxies at build time. For photos and diagrams, I upload once, paste the URL into a `<Figure>`, and let Astro handle resizing and WebP conversion during the build.
+
+<Figure
+  src="https://r2bucket.dekolis.com/this-website/r2-bucket-layout.png"
+  alt="Cloudflare R2 bucket directory listing organized by project folders such as D&amp;D Table, Inverted Pendulum, and arcadia-welder."
+  caption="Project-organized folders in the Cloudflare R2 bucket serving r2bucket.dekolis.com"
+  width="85%"
+/>
+
+# Dual-Branch Preview & Production Workflow
+
+The site runs a two-branch, two-host workflow controlled by a single typed `PREVIEW` environment variable (`astro:env/client`):
+
+- **`main` → Netlify (`preview.dekolis.com`):** Builds with `npm run build-draft` (`PREVIEW=true`). Draft articles remain visible with red `DRAFT` card borders and a top warning bar, and every page carries a blue banner linking back to the live site.
+- **`deploy` → GitHub Pages (`dekolis.com`):** Triggers `.github/workflows/astro.yml` to run `astro build` (`PREVIEW=false`), filtering out every entry with `draft: true` so unfinished stubs never leak onto the public site (I'm thinking of adding another status for articles that I want to be on the public site for show but that I intend to come back to and write more about).
+
+<ImageGrid lightbox="preview-vs-prod" width="90%">
+  <Figure
+    src="https://r2bucket.dekolis.com/this-website/preview-mode.png"
+    alt="The preview.dekolis.com projects listing showing the purple preview notice banner and red-bordered DRAFT cards."
+    caption="Preview build on Netlify (PREVIEW=true) showing drafts and the preview banner"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/this-website/prod-live.png"
+    alt="The public dekolis.com projects listing showing only published articles with no draft notices."
+    caption="Production build on GitHub Pages (PREVIEW=false) with drafts filtered out"
+  />
+</ImageGrid>
+
+# Building with AI Agents & OpenSpec
+
+If you read the git log on this repository, you can watch my opinion of AI coding tools evolve in real time. Early on, I used this website as a guinea pig for Claude Code, later OpenCode inside Zed, and [OpenSpec](https://github.com/Fission-AI/OpenSpec) to keep changes scoped with written proposals and task checklists. Some of those early sessions were annoying---including commit `41da7c2`, whose message reads _"Fight the urge to remove Claude because it does nothing but create work in the form of bad code that needs to be refactored"_, and the remark plugin I wound up deleting.
+
+Since August 2026, my view has shifted. With better tooling and structured multi-step workflows---including using agentic workflows to interview me about my own codebase and draft writeups for me---I have come to appreciate how powerful AI is for getting projects across the finish line that I simply would not have had time to build or document on my own.
+
+I'm now using bots in [Orca](https://orca.dev), which seems to work well. It was both a workflow problem and a problem of making myself give up control. I am very much still reviewing every diff my agents give me, but I have to admit that they can write the code faster than I can.
+
+# What's Next
+
+There are still a few deliberate rough edges left in the repo:
+
+- **Search indexing (`noindex`):** `src/layouts/Layout.astro` still sets `noindex={true}` (`<!--TODO: enable indexing-->`). I am not sure exactly when I will flip that off---maybe once I have more projects up and more experience (and if I ever had blog articles people would actually care to read).
+- **Finishing the About page & backlog:** `src/pages/about.astro` still holds placeholder text while I work through turning the remaining draft project stubs in `src/content/projects/` into full writeups. I don't want to throw AI at that because it feels too personal.
+- **Plain `.md` cleanup:** Down the road, I would still like to see if I can keep `<Figure>`-style ergonomics without needing `.mdx` boilerplate in every article.
