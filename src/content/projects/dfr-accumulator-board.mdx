@@ -1,0 +1,144 @@
+---
+title: 'FSAE Accumulator Connector Board'
+pubDate: 2026-12-08
+chronoDate: 2025-04
+description: 'A custom PCB consolidating low-voltage, safety circuit, and CAN wiring inside the accumulator for our 2025-2027 car.'
+summary: 'I finished the PCB layout and wrote the new CAN-isolator firmware for Dartmouth Formula Racing’s accumulator connector board on Talia, our 2025-2027 electric racecar, consolidating internal harnesses, fan switching, status indicator LEDs, diagnostic ports, and more onto one board.'
+author: 'Dorian Kolis'
+featured: true
+draft: false
+image:
+  url: 'https://r2bucket.dekolis.com/dfr-accumulator-board/hero-3d-front.png'
+  alt: 'KiCad 3D render of the top side of the DFR Accumulator Connector Board showing the Deutsch DTM15-12PA CVC connector, MCU module, blade fuse, relay footprint, and racecar silkscreen.'
+---
+
+import Figure from '../../components/Figure.astro';
+import ImageGrid from '../../components/ImageGrid.astro';
+
+This board sits inside the high-voltage accumulator (the battery) of **Talia**, Dartmouth Formula Racing's (DFR) newest electric FSAE racecar. Originally built for the 2025 season, getting Talia running has been a major focus for me since returning from exchange in the fall. Another newer team member started the schematic and early layout with me, and I handled the final PCB routing in KiCad. It was in place and working alone in the HV subsystem, and this fall I modified the firmware for the onboard microcontroller module.
+
+Inside an FSAE accumulator, low-voltage wiring gets messy fast: shutdown circuit loops, insulation monitoring, precharge status, thermistors, cooling fans, indicator LEDs, and multiple CAN buses all have to cross the enclosure wall cleanly. Rather than running a tangle of point-to-point leads, this board acts as the single junction between the internal accumulator harnesses and the main chassis harness.
+
+**Decemeber 2026:** I wasn't able to find any real-life images of the board in place as I am writing this, but I will update the article with photos when I get back to the lab next year.
+
+<Figure
+  src="https://r2bucket.dekolis.com/dfr-accumulator-board/hero-3d-front.png"
+  alt="KiCad 3D render of the top side of the DFR Accumulator Connector Board showing the Deutsch DTM15-12PA bulkhead connector, MCU module, 1 A blade fuse, relay footprint, SWD header, and FSAE racecar silkscreen."
+  caption="Top 3D view of the Accumulator Connector Board in KiCad"
+  width="85%"
+/>
+
+# Contents
+
+# Purpose & Architecture
+
+The purpose of the board is to act as a single low voltage connection between the accumulator and the central vehicle controller (CVC). Its physical constraints were dictated by the accumulator lid extension that was already manufactured ([awaiting image]). It also has to filter CAN messages: everything gets out so that the CVC knows the status of the BMS, but nothing gets in because the Centralized Cell Group Mondules (CCGMs) can get overwhelmed by all the messages on the bus (this is foreshadowing an issue that came up later).
+
+On the outside of the pack, a 12-pin Deutsch connector carries everything the rest of the car needs: 12 V power, ground, vehicle CAN, shutdown circuit/precharge status, IMD and BMS fault lines, and charger signals.
+
+On the inside, the board breaks out to the BMS, consolidates five internal sub-harnesses (CCGMs, precharge board, energy meter thermistor, IMD, and segment GLV power) onto one 16-pin connector, and provides dedicated headers for the cooling fans and external indicator LEDs.
+
+<Figure
+  src="https://r2bucket.dekolis.com/dfr-accumulator-board/schematic.png"
+  alt="Full KiCad schematic for the DFR Accumulator Connector Board showing the 12V-to-5V converter, MCU CAN isolator module, SWD header, fan relay and fuse, BMS OK inverter, and internal/external connectors."
+  caption="Complete KiCad schematic"
+  width="100%"
+/>
+
+# Circuit & Firmware
+
+A few practical additions sit on the board beyond simple pass-through routing:
+
+- **CAN isolation (`U2`):** Our BMS is sensitive to stray bus traffic, so the internal accumulator CAN bus and the main vehicle CAN bus sit on separate transceivers bridged through a generic 64-pin MCU module designed by a previous DFR team member (powered off a 12 V-to-5 V DC-DC converter). I also included hardware bypass jumpers so we can short the buses straight through if we ever need to take the MCU out of the loop during bench testing (and because we weren't sure at the time of ordering whether we would actually need filtering at all).
+- **High-current fan switching:** A 1A blade fuse protects the 12 V logic bus, while the cooling fans draw high-current 12 V upstream through an onboard relay controlled by the BMS. This was expected to be below 4A, so the traces are designed to handle that current.
+- **Configurable `BMS OK` polarity:** Because shutdown-circuit expectations can flip between active-high and active-low, a PMOS inverter and solder jumper let us pick the `BMS OK` polarity in hardware without re-spinning the board (this was another case of leaving room for error upon sensing an esasy place to make a mistake).
+
+<Figure
+  src="https://r2bucket.dekolis.com/dfr-accumulator-board/mcu-module-render.png"
+  alt="3D render of the generic 64-pin MCU module designed by a previous DFR team member, used as the CAN isolator on the accumulator connector board."
+  caption="Generic MCU module designed by a previous team member (runs custom CAN-isolator firmware)"
+  width="70%"
+/>
+
+## CAN Filter Firmware
+
+Originally, the firmware running on this module was copied from another filter elsewhere in the car that simply passed all outbound messages out to the car while blocking everything coming in (conveniently both devices run the same STM32 chip---by design). That protected the BMS from stray vehicle bus traffic, but it caused a problem that we should have seen coming when we went to charge: the charger needs to communicate with the BMS over CAN.
+
+To fix it without opening the BMS to all traffic, I "punched a hole" in the STM32 HAL hardware CAN filter (with banks in 32-bit ID-list mode) so only approved IDs pass through while remaining filter banks stay disabled, then reflashed the board through the onboard debug header:
+
+```c
+#if CAN1_WHITELIST_ENABLED
+    for (uint8_t i = 0; i < (CAN1_WHITELIST_COUNT + 1) / 2; i++) {
+        const CAN_FilterId* id1 = &can1_whitelist[i * 2];
+        const CAN_FilterId* id2 = &can1_whitelist[i * 2 + 1u];
+        if (i == (CAN1_WHITELIST_COUNT / 2)) { // if odd number of whitelist entries, last filter bank gets a duplicate
+            id2 = id1;
+        }
+        uint32_t max_id1 = (id1->IDE == CAN_ID_STD) ? 0x7FFu : 0x1FFFFFFFu;
+        uint32_t max_id2 = (id2->IDE == CAN_ID_STD) ? 0x7FFu : 0x1FFFFFFFu;
+        if ((id1->IDE != CAN_ID_STD && id1->IDE != CAN_ID_EXT) || (id2->IDE != CAN_ID_STD && id2->IDE != CAN_ID_EXT) || id1->Id > max_id1 || id2->Id > max_id2) {
+            Error_Handler();
+        }
+
+        uint32_t encoded_id1 = can_filter_encode_id(id1); // this function shifts ids around so they fit in 32 bits
+        uint32_t encoded_id2 = can_filter_encode_id(id2);
+        CAN_FilterTypeDef can_filter;
+        can_filter.FilterBank = i;
+        can_filter.FilterMode = CAN_FILTERMODE_IDLIST;
+        can_filter.FilterScale = CAN_FILTERSCALE_32BIT;
+        can_filter.FilterIdHigh = (encoded_id1 >> 16) & 0xFFFFu;
+        can_filter.FilterIdLow = encoded_id1 & 0xFFFFu;
+        can_filter.FilterMaskIdHigh = (encoded_id2 >> 16) & 0xFFFFu;
+        can_filter.FilterMaskIdLow = encoded_id2 & 0xFFFFu;
+        can_filter.FilterFIFOAssignment = CAN_RX_FIFO0;
+        can_filter.FilterActivation = ENABLE;
+        can_filter.SlaveStartFilterBank = 14;
+        if (HAL_CAN_ConfigFilter(&hcan1, &can_filter) != HAL_OK) {
+            Error_Handler();
+        }
+    }
+    uint32_t filter_activation_mode = DISABLE;
+    for (uint8_t i = (CAN1_WHITELIST_COUNT + 1) / 2; i < CAN1_FILTER_BANK_COUNT; i++) { // remaining filter banks get deactivated
+#else
+    uint32_t filter_activation_mode = ENABLE;
+    for (uint8_t i = 0; i < CAN1_FILTER_BANK_COUNT; i++) { // all filter banks get deactivated (allow anything)
+#endif
+        ... // set blank filters for the rest
+    }
+```
+
+# PCB Layout
+
+I routed the board on two layers in KiCad, splitting the connectors across both sides to keep the wiring manageable. The Deutsch receptacle goes on top so it sticks out of the accumulator extension as the highest part of the accumulator (more foreshadowing), and the MCU module, fuse, relay, and programming/LED headers also sit on top since they are all shorter than the connector. The bulky BMS and internal harness connectors mount on the bottom, which was also supposed to help with assembly because they could be plugged in after the board is screwed into the accumulator housing.
+
+High-current paths for the cooling fans use wide copper pours, both CAN differential pairs are length-matched, and the silkscreen breaks out every connector pinout on the board (this was something that seemed natural to me, but some senior members of the team seemed to be very impressed by it; I make it a point to have excellent documentation on my boards now, and it has ALWAYS paid off when bringing up boards or when something goes wrong).
+
+<ImageGrid lightbox="pcb-views" width="100%">
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-accumulator-board/render-3d-back.png"
+    alt="KiCad 3D render of the bottom side of the DFR Accumulator Connector Board showing the BMS and internal harness connectors, solder jumpers, and tiled DFR silkscreen."
+    caption="Bottom 3D view with BMS and internal harness connectors. The team has a joking requirement given to new electrical members to put the biggest DFR logo they can fit on the silkscreen. I decided to go for quantity over size here."
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-accumulator-board/pcb-layout-front.png"
+    alt="KiCad 2D PCB layout front view showing top and bottom copper routing, serpentine CAN matching, and wide copper pours for the fan relay path."
+    caption="2D PCB layout (front view)"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-accumulator-board/pcb-layout-back.png"
+    alt="KiCad 2D PCB layout back view showing underside trace routing."
+    caption="2D PCB layout (back view)"
+  />
+</ImageGrid>
+
+# Testing & Competition Status
+
+The board presented no issues during electrical tech inspections and has run reliably throughout DFR's own testing as we got Talia driving. Mechanical issues elsewhere on the car kept us from passing full mechanical tech inspection, so this board has not run in competition yet---but electrically, it has worked cleanly.
+
+# Rev 2 Takeaways
+
+Now that I am in charge of handing this project off to newer team members for the next revision, the team came up with three main things to fix in the next revision:
+
+1. **Rethink connector placement:** The way the board sits relative to the accumulator leaves the main Deutsch connector as the highest point on the accumulator, so it invariably gets smashed when istalling or removing the pack. This has already lead to the Deutsch locking system breaking and keying insert falling out, allowing the connector to be inserted backwards---no good. Making it a right-angle connector that comes out the side of the extension seems like a much safey design.
+2. **Add onboard USB:** To make the BMS diagnostic port, I bought a cheap USB B panel mount extension, cut the wire, and crimped a molex connector on the other end. The wires are so fragile that they freak me out every time I see them with no strain relief (because there isn't room for any). I think a well-placed onbody USB B port that sticks out the side would be a much better design.
+3. **Move LEDs onboard with light pipes:** In the general interest of reducing excess wire in the accumulator extension, replacing the flying wire harness for the charge and low-battery indicators with LEDs mounted directly on the PCB behind light pipes is another goal.
