@@ -1,0 +1,174 @@
+---
+title: 'DFR Distributed Sensor Board'
+pubDate: 2026-12-09
+description: 'A compact, configurable, inexpensive STM32 CAN node for reading sensors distributed across FSAE vehicles.'
+summary: 'Designed from scratch for Dartmouth Formula Racing, this compact STM32F103 CAN sensor node reads analog, digital, I2C, and more sensors with zero firmware changes (except for I2C)—configured entirely via solder jumpers for CAN address, channel mode, and pull-up/pull-down behavior.'
+author: 'Dorian Kolis'
+featured: true
+draft: false
+image:
+  url: 'https://r2bucket.dekolis.com/dfr-sensor-can-board/hero-board.jpg'
+  alt: 'Angled close-up photo of the assembled green Rev 4 DFR CAN sensor board on a wooden workbench.'
+---
+
+import Figure from '../../components/Figure.astro';
+import ImageGrid from '../../components/ImageGrid.astro';
+
+I designed this CAN sensor node for Dartmouth Formula Racing (DFR) to make adding instrumentation anywhere on the car fast and easy---so that people will actually do it. Built initially for our current car while staying completely vehicle-agnostic, the board lets any subteam---like the vehicle dynamics team adding a linear potentiometer to measure suspension travel, or the cooling team adding a flow sensor---drop a compact node right next to local sensors instead of running long analog harnesses back to the central controller (currently the CVC, soon to be VCU with our new electrical design).
+
+I started designing the board while on exchange at CUHK, worked through three unmanufactured revisions over the summer with design reviews from teammates and subteam sensor input, and had Rev 4 assembled by JLCPCB in October. Because the board is still going through final firmware tuning, packaging, and on-car integration, this writeup covers the Rev 4 hardware and initial bring-up as it stands today.
+
+# Contents
+
+# Why Build a Generic CAN Node?
+
+On a Formula SAE car, sensors rarely sit conveniently next to the vehicle controller. Running raw low-voltage analog signals across the chassis adds harness weight, picks up electrical noise, and turns every sensor addition into a custom wiring job, not to mention the limited number of GPIO on a given microcontroller or limited pins on weatherproof connectors. Putting a small microcontroller node close to the sensors digitizes those measurements locally and drops them straight onto the CAN bus, which is, notably, designed to run in vehicles because of its resistance to electrical noise. At the same time, we were wary of placing microcontrollers (and therefore human (or AI)-written code) between critical sensors and the vehicle controller. So, we decided that all driving-critical sensors (throttle pedal (2x analog), break pressure (1x analog), drive mode buttons (3x digital), etc.) will have direct lines to the controller, while all additional sensors can use the distributed sensor board.
+
+## Design Goals
+
+<Figure
+  src="https://r2bucket.dekolis.com/dfr-sensor-can-board/brainstorming.png"
+  alt="A digital sketch showing the board design and bullet-point lists of features"
+  caption="Initial brainstorming document with constraints and nice-to-haves"
+  width="95%"
+/>
+
+One major design goal was **zero per-node firmware configuration**. Rather than flashing a slightly different binary for every corner of the car, every Rev 4 board runs the same firmware and gets its CAN ID, active channels, sensor supply voltage, and pull-up/pull-down resistors purely from solder jumpers on the back of the PCB. This makes it easy to have non-technical members spin up a board and all they have to do is solder jumpers together. Unfortunately, I did realize that this can't work with everything: since every I2C device has its own way of communicating, any boards that need I2C-based sensors will need custom firmware.
+
+| Feature              | Rev 4 Implementation                                                                     |
+| :------------------- | :--------------------------------------------------------------------------------------- |
+| **MCU**              | `STM32F103C8` (`LQFP-48`, 72 MHz via 8 MHz crystal)                                      |
+| **CAN Transceiver**  | `TJA1051` (5 V drive, 3.3 V logic I/O, passthrough ports, no onboard 120 Ω termination)  |
+| **CAN Addressing**   | Extended ID `0x000ADCxx` set via 8-bit `CAN ADDRESS` solder jumpers (`256` IDs)          |
+| **Power Input**      | `12V` / `24V` LV bus -> `TPS62932` 5V buck → `TLV76133DCY` 3.3V LDO                      |
+| **Sensor Connector** | 6-pin JST-XA (`PWR`, `D1`, `D0`, `A1`, `A0`, `GND`), jumper-selectable pwr `5V` / `3.3V` |
+| **Analog Front-End** | 2 channels (`PA0`, `PA1`) with `2.2k` / `3.3k` dividers for 5V sensors                   |
+| **Digital / I2C**    | 2 channels (`PB6`, `PB7`) with jumper-selectable `4.7k` pull-up or pull-down resistors   |
+| **Status & Debug**   | `PWR`, `CAN`, and `ERR` LEDs; 5-pin SWD header                                           |
+
+# Hardware Design
+
+<Figure
+  src="https://r2bucket.dekolis.com/dfr-sensor-can-board/schematic.jpg"
+  alt="KiCad Rev 4 schematic of the DFR Sensor CAN Board showing the STM32F103C8 MCU, TJA1051T-3 CAN transceiver, TPS62932 buck converter, TLV76133DCY LDO, TVS protection, connectors, and solder jumpers."
+  caption="Rev 4 KiCad schematic"
+  width="95%"
+/>
+
+## MCU, Power & Protection
+
+I chose the **STM32F103C8** (`LQFP-48`) because STM32 is our team standard and this part was readily available in JLCPCB's PCBA stock with hardware CAN, ADC, and I2C peripherals in a small footprint and at a low price. Pairing it with a **`TJA1051`** CAN transceiver keeps the bus at 5V signaling while running the MCU interface cleanly at 3.3V.
+
+The power stage was sized in TI WEBENCH to accept either our current 12V low-voltage system or a 24V bus planned for the next car. Input power passes through a reverse-polarity diode into a **`TPS62932`** switching buck converter (generating 5V for the CAN transceiver and optional 5V for sensors), followed by a **`TLV76133DCY`** LDO for a clean 3.3V MCU and analog reference supply. Both the CAN bus connectors (`NUP2105L`) and the sensor and SWD headers (`SP0504BAHT`) include TVS diode arrays for ESD and transient protection.
+
+## Sensor Front-End & Jumper Configuration
+
+A teammate suggested switching from Molex Micro-Fit---our team standard for low-current connections, which becomes frustrating to crimp and mate at high pin counts---to JST-XA connectors across the board: two 4-pin passthrough ports for CAN + `24/12V` power, and one 6-pin port for the sensors (`PWR`, `D1`, `D0`, `A1`, `A0`, `GND`). Keeping the board as a pure passthrough node omits an onboard 120 Ω termination resistor. If a node ever sits at the physical end of a branch, an external termination plug can go straight into the spare CAN port (just a 4 pin XA plug with a resistor bridging the middle pins.).
+
+Every per-node setting lives on the back of the PCB as hand-solderable jumpers:
+
+- **8-bit `CAN ADDRESS` (`2⁷`–`2⁰`):** Sets the lower byte of Extended CAN ID `0x000ADCxx`. Using 29-bit extended IDs gives us plenty of room away from the BMS, which occupies a lot of lower standard 11-bit IDs, and the `0x000ADCxx` prefix makes sensor frames stand out immediately in a live CAN bus viewer.
+- **`MODE PADS` (`ANAL`, `DIGI`, `...`):** Tell the universal firmware whether to sample and pack the analog channels, the digital channels, or other modes that haven't been decided yet.
+- **`PWR SELECT` (`5V` \<-> `3.3V`):** Routes either the 5V buck output or the 3.3V LDO output to the sensor connector.
+- **Analog dividers (`A0`, `A1`):** `2.2k` / `3.3k` resistor dividers scale 5 V sensor outputs down to 3.3 V for the STM32 ADC. We can still read 3.3V sensors with plenty of resolution, though 5V sensors should give more range. This might get tweaked on the next revision.
+- **Digital / I2C pull-ups (`D0`, `D1`):** Broken out on `PB7` (`SDA`) and `PB6` (`SCL`) with jumpable `4.7k` pull-up or pull-down pads. Pulling both high readies the port for I2C (pending firmware).
+
+For mounting on the car, the four M3 holes fit inside a compact 3D-printed housing that I plan to fill with potting compound to seal the electronics against water and vibration.
+
+<ImageGrid lightbox="pcb-photos" width="95%">
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/pcb-top.jpg"
+    alt="Top-down photo of the assembled Rev 4 DFR CAN sensor board showing the 6-pin JST-XA sensor header, dual 4-pin CAN connectors, 5-pin SWD header, STM32F103C8, CAN transceiver, and power stage."
+    caption="Assembled Rev 4 PCB (top): connectors, MCU, CAN transceiver, and 24/12 V power stage"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/pcb-bottom.jpg"
+    alt="Bottom photo of the assembled Rev 4 PCB showing the 8-bit CAN ADDRESS jumpers, MODE PADS, PWR SELECT, 4.7k DIO pull-up/pull-down jumpers, PWR/CAN/ERR LEDs, and white silkscreen Notes box."
+    caption="Assembled Rev 4 PCB (bottom): solder-jumper configuration matrix, and status LEDs (before I soldered them on)"
+  />
+</ImageGrid>
+
+<ImageGrid lightbox="kicad-layout" width="95%">
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/kicad-layout-top.png"
+    alt="KiCad 2D PCB layout top view showing signal routing, differential CAN traces, power stage copper pours, and component placement."
+    caption="KiCad 2D layout (top view)"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/kicad-layout-bottom.png"
+    alt="KiCad 2D PCB layout bottom view showing jumper traces routed back to the STM32F103C8 pins."
+    caption="KiCad 2D layout (bottom view)"
+  />
+</ImageGrid>
+
+# Revisions (Rev 1--3 to Rev 4)
+
+The Rev 4 board shown above is the first version I sent out for fabrication, following three unmanufactured revisions over the summer. Earlier revisions carried op-amp buffers on the analog inputs, seven dedicated I2C address jumpers, an I2C GPIO expander, and various routing and stackup troubles; checking the STM32 ADC input impedance requirements and simplifying the per-node configuration let me strip all three out and move to the cleaner Rev 4 layout.
+
+<ImageGrid lightbox="kicad-layout" width="95%">
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/schemr1.jpg"
+    alt="KiCad Rev 1 schematic of the DFR Sensor CAN Board showing the MCU, CAN transceiver, buck converter, LDO, TVS protection, connectors, and solder jumpers."
+    caption="KiCad schematic of revision 1"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/layoutr1.jpg"
+    alt="KiCad 2D PCB layout top view showing jumper traces routed back to the STM32F103C8 pins."
+    caption="KiCad Rev 1 2D layout showing old power stage, extra jumpers, and GPIO extender chip, reset button"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/schemr2.png"
+    alt="KiCad Rev 2 schematic of the DFR Sensor CAN Board showing the MCU, CAN transceiver, buck converter, LDO, TVS protection, connectors, and solder jumpers."
+    caption="KiCad schematic of revision 2 showing many more broken out MCU GPIO pins."
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/layoutr2.png"
+    alt="KiCad 2D PCB layout top view showing jumper traces routed back to the STM32F103C8 pins."
+    caption="KiCad Rev 2 2D layout showing old power stage, extra jumpers, and GPIO extender chip, reset button, extra breakout ports"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/dfr-sensor-can-board/backr2.jpeg"
+    alt="KiCad 3D render bottom view showing many jumpers and test points from revision 2."
+    caption="KiCad 3D render of the bottom of revision 2. Shows lots of extra stuff."
+  />
+</ImageGrid>
+
+A lot of the effort went into simplification, for ease of routing, reliability, and for cost savings.
+
+# Firmware & CAN Protocol
+
+Firmware is generated with STM32CubeMX and written against the STM32 HAL inside PlatformIO, and flashed over the 5-pin SWD header. On startup, the MCU reads the 8-bit jumper address (`CAN_ID_BASE | Read_Address()`), calibrates `ADC1`, and starts the CAN peripheral.
+
+Rather than baking sensor calibration curves into individual nodes, the firmware intentionally transmits **raw ADC counts and digital states** in a 5-byte Extended CAN data frame (`0x000ADCxx`). Keeping all math and unit conversions on the CVC/VCU means every sensor node on the car runs the exact same binary.
+
+| Byte(s)        | Field    | Description                                                                                  |
+| :------------- | :------- | :------------------------------------------------------------------------------------------- |
+| **Byte 0**     | `status` | `bit 0`: `DI0`, `bit 1`: `DI1`, `bit 6`: `DIGI_EN`, `bit 7`: `ANAL_EN` (`bits 2–5` reserved) |
+| **Bytes 1--2** | `adc0`   | Raw 12-bit `PA0` ADC reading, little-endian (`0` when `ANAL` jumper is open)                 |
+| **Bytes 3--4** | `adc1`   | Raw 12-bit `PA1` ADC reading, little-endian (`0` when `ANAL` jumper is open)                 |
+
+```c
+// main.c: pack enabled mode flags, digital inputs, and 12-bit DMA ADC samples
+header.ExtId = can_id;      // 0x000ADC00 | Read_Address()
+header.IDE   = CAN_ID_EXT;
+header.RTR   = CAN_RTR_DATA;
+header.DLC   = 5;
+
+data[0] = status;
+data[1] = adc0 & 0xFF;
+data[2] = adc0 >> 8;
+data[3] = adc1 & 0xFF;
+data[4] = adc1 >> 8;
+```
+
+For initial bring-up, the main loop transmits every `500 ms` (2 Hz) and samples `PA0`/`PA1` via `HAL_ADC_Start_DMA`. In reviewing the code, I realized DMA isn't strictly necessary at slow rates where I can read one sensor at a time, and I will likely raise the transmit rate to something around `100 ms` once deployed on the car. I2C firmware isn't implemented yet either; because every I2C sensor requires device-specific register code, the hardware is ready and I (or the software team) plan to write that support only when a specific I2C sensor needs it.
+
+# Bring-Up & Next Steps
+
+Initial Rev 4 bring-up went cleanly with nothing broken on the board. I powered up the buck stage first, verified the 5V and 3.3V test points, soldered on the status LEDs, and confirmed basic blinky and firmware bring-up over SWD. I tested the real code running with a 10k potentiometer as the sensor and our real car CAN network connected, with our CAN viewer in the normal CAN debug port, and it worked! (I will add a photo of this setup when I'm back in the lab)
+
+A few concrete steps remain before calling the project finished and publishing a final update:
+
+- **Full bus & vehicle testing:** Bump the transmit rate from `500 ms` to `~100 ms`, verify live CAN frames decoding cleanly into the CVC/VCU, and pot the assembled boards inside their 3D-printed housings for Talia.
+- **Rev 5 silkscreen cleanup:** Enlarge several of the smaller silkscreen labels on the board so jumper settings and pinouts are easier to read.
+- **Housing finalization:** I need to finish designing the housing and make a finished, weatherproofed node.
