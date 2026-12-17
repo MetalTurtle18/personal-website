@@ -19,7 +19,7 @@ This board sits inside the high-voltage accumulator (the battery) of **Talia**, 
 
 Inside an FSAE accumulator, low-voltage wiring gets messy fast: shutdown circuit loops, insulation monitoring, precharge status, thermistors, cooling fans, indicator LEDs, and multiple CAN buses all have to cross the enclosure wall cleanly. Rather than running a tangle of point-to-point leads, this board acts as the single junction between the internal accumulator harnesses and the main chassis harness.
 
-**Decemeber 2026:** I wasn't able to find any real-life images of the board in place as I am writing this, but I will update the article with photos when I get back to the lab next year.
+**December 2026:** I wasn't able to find any real-life images of the board in place as I am writing this, but I will update the article with photos when I get back to the lab next year.
 
 <Figure
   src="https://r2bucket.dekolis.com/dfr-accumulator-board/hero-3d-front.png"
@@ -32,7 +32,7 @@ Inside an FSAE accumulator, low-voltage wiring gets messy fast: shutdown circuit
 
 # Purpose & Architecture
 
-The purpose of the board is to act as a single low voltage connection between the accumulator and the central vehicle controller (CVC). Its physical constraints were dictated by the accumulator lid extension that was already manufactured ([awaiting image]). It also has to filter CAN messages: everything gets out so that the CVC knows the status of the BMS, but nothing gets in because the Centralized Cell Group Mondules (CCGMs) can get overwhelmed by all the messages on the bus (this is foreshadowing an issue that came up later).
+The purpose of the board is to act as a single low voltage connection between the accumulator and the central vehicle controller (CVC). Its physical constraints were dictated by the accumulator lid extension that was already manufactured ([awaiting image]). It also has to filter CAN messages: everything gets out so that the CVC knows the status of the BMS, but nothing gets in because the Centralized Cell Group Modules (CCGMs) can get overwhelmed by all the messages on the bus (this is foreshadowing an issue that came up later).
 
 On the outside of the pack, a 12-pin Deutsch connector carries everything the rest of the car needs: 12 V power, ground, vehicle CAN, shutdown circuit/precharge status, IMD and BMS fault lines, and charger signals.
 
@@ -51,7 +51,7 @@ A few practical additions sit on the board beyond simple pass-through routing:
 
 - **CAN isolation (`U2`):** Our BMS is sensitive to stray bus traffic, so the internal accumulator CAN bus and the main vehicle CAN bus sit on separate transceivers bridged through a generic 64-pin MCU module designed by a previous DFR team member (powered off a 12 V-to-5 V DC-DC converter). I also included hardware bypass jumpers so we can short the buses straight through if we ever need to take the MCU out of the loop during bench testing (and because we weren't sure at the time of ordering whether we would actually need filtering at all).
 - **High-current fan switching:** A 1A blade fuse protects the 12 V logic bus, while the cooling fans draw high-current 12 V upstream through an onboard relay controlled by the BMS. This was expected to be below 4A, so the traces are designed to handle that current.
-- **Configurable `BMS OK` polarity:** Because shutdown-circuit expectations can flip between active-high and active-low, a PMOS inverter and solder jumper let us pick the `BMS OK` polarity in hardware without re-spinning the board (this was another case of leaving room for error upon sensing an esasy place to make a mistake).
+- **Configurable `BMS OK` polarity:** Because shutdown-circuit expectations can flip between active-high and active-low, a PMOS inverter and solder jumper let us pick the `BMS OK` polarity in hardware without re-spinning the board (this was another case of leaving room for error upon sensing an easy place to make a mistake).
 
 <Figure
   src="https://r2bucket.dekolis.com/dfr-accumulator-board/mcu-module-render.png"
@@ -139,6 +139,6 @@ The board presented no issues during electrical tech inspections and has run rel
 
 Now that I am in charge of handing this project off to newer team members for the next revision, the team came up with three main things to fix in the next revision:
 
-1. **Rethink connector placement:** The way the board sits relative to the accumulator leaves the main Deutsch connector as the highest point on the accumulator, so it invariably gets smashed when istalling or removing the pack. This has already lead to the Deutsch locking system breaking and keying insert falling out, allowing the connector to be inserted backwards---no good. Making it a right-angle connector that comes out the side of the extension seems like a much safey design.
-2. **Add onboard USB:** To make the BMS diagnostic port, I bought a cheap USB B panel mount extension, cut the wire, and crimped a molex connector on the other end. The wires are so fragile that they freak me out every time I see them with no strain relief (because there isn't room for any). I think a well-placed onbody USB B port that sticks out the side would be a much better design.
+1. **Rethink connector placement:** The way the board sits relative to the accumulator leaves the main Deutsch connector as the highest point on the accumulator, so it invariably gets smashed when installing or removing the pack. This has already led to the Deutsch locking system breaking and keying insert falling out, allowing the connector to be inserted backwards---no good. Making it a right-angle connector that comes out the side of the extension seems like a much safer design.
+2. **Add onboard USB:** To make the BMS diagnostic port, I bought a cheap USB B panel mount extension, cut the wire, and crimped a Molex connector on the other end. The wires are so fragile that they freak me out every time I see them with no strain relief (because there isn't room for any). I think a well-placed onboard USB B port that sticks out the side would be a much better design.
 3. **Move LEDs onboard with light pipes:** In the general interest of reducing excess wire in the accumulator extension, replacing the flying wire harness for the charge and low-battery indicators with LEDs mounted directly on the PCB behind light pipes is another goal.
