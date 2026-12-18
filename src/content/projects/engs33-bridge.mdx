@@ -1,0 +1,179 @@
+---
+title: 'Laser-Cut Arch Bridge'
+pubDate: 2026-12-17
+chronoDate: 2025-11
+description: 'Designing, simulating, building, and load-testing a 271g laser-cut plywood arch bridge that held 4.748 kN.'
+summary: 'For ENGS 33 (Solid Mechanics) at Dartmouth, our seven-person team bet on an unusual curved-deck arch truss built from laser-cut 3 mm plywood. After cutting weight down to an unstable 172 g and iterating through SolidWorks static and buckling FEA, our 271 g bridge carried 4.748 kN—2.5 times our predicted failure load—and earned a spot in the MShop display case.'
+author: 'Dorian Kolis'
+featured: false
+draft: false
+image:
+  url: 'https://r2bucket.dekolis.com/engs33-bridge/hero-finished-bridge.jpg'
+  alt: 'Completed laser-cut 3 mm plywood arch bridge resting on a blue workbench mat, showing the curved deck, three under-deck stringers, arched side trusses, and X-braced top canopy.'
+---
+
+import Figure from '../../components/Figure.astro';
+import ImageGrid from '../../components/ImageGrid.astro';
+
+For ENGS 33 (Solid Mechanics) at Dartmouth in Fall 2025, our seven-person team (Group 4, _Pier Pressure_) designed, simulated, laser-cut, and load-tested a 1:16 scale wooden pedestrian bridge. The challenge sat at the intersection of solid mechanics and practical shop fabrication: carry at least a 1 kN load on an Instron machine while minimizing mass and mid-span deflection using only laser-cut plywood and wood glue.
+
+Most teams played it safe with flat box decks or heavy upright trusses. Because our section allowed curved decks (something many ENGS 33 sections explicitly prohibit), we made an intentional bet on a curved arch deck wrapped in twin arched trusses, accepting more difficult modeling in CAD, more finicky FEA, and a tricky glue-up effort, in exchange for a better strength-to-weight ratio. Specifically, we decided to target the absolute lowest weight while meeting the minimum deflection requirement. To us, this seemed to mirror real engineering requirements more than what previous years' winning bridges were all targeting: absolute highest strength with no regard whatsoever for material use or weight (seriously, previous record bridge weighed nearly 2 kilos).
+
+# Contents
+
+# Constraints & the Curved-Deck Bet
+
+Scaled down 1:16 from AASHTO LRFD Pedestrian Bridge and IBC guidelines, the test fixture set tight envelope and loading clearances:
+
+| Parameter                  | Specification                                                                               |
+| :------------------------- | :------------------------------------------------------------------------------------------ |
+| **Span / Max Length**      | 400 mm support span (460 mm max overall length)                                             |
+| **Clear Width & Railing**  | >= 76.2 mm deck width, >= 63.12 mm railing height                                           |
+| **Materials**              | Laser-cut 3 mm (1/8") or 6 mm plywood/basswood + wood glue (no paint)                       |
+| **Test Fixture**           | 374 mm jig gap, 400 mm pin-to-roller span                                                   |
+| **Loading Car & Actuator** | 75 mm × 50 mm rolling car (150 mm wheel spacing) + 2 in × 2 in clear vertical actuator path |
+| **Scoring Rubric**         | Survive >= 1 kN (7.5 pts), minimize weight (7.5 pts), minimize 1 kN deflection (7.5 pts)    |
+
+Two requirements shaped every design decision. First, the Instron applies force through a wheeled loading car pulled to mid-span, meaning our bridge needed a clear horizontal tunnel through the ends and a 2 in × 2 in open window through any top bracing for the actuator shaft. Second, the rubric rewarded low mass and low 1 kN deflection just as heavily as peak load. There was no reward for holding a load past 1 kN unless we beat the 16.54 kN class record for bonus points. Interestingly, the points for deflection were awarded as a ratio to the lowest deflection in the class as were points for weight (and there was no explicit measure of strength/weight ratio). We quickly realized we could try to be the best at only one of these and we chose to try to be the lightest bridge in the class in exchange for a lower deflection score.
+
+# Concept Exploration & Design Evolution
+
+In Phase II, we split up to analyze individual deck and truss geometries before committing to CAD. Early brainstorming leaned toward radial arches and minimal-member trusses (I designed and verified a 13-member minimal truss in 6 mm 5-ply plywood at 136.06 g using hand calculations, MATLAB, and `truzme.com`), paired with a hollow core-box deck.
+
+<ImageGrid lightbox="concept-sketches" width="90%">
+  <Figure
+    src="https://r2bucket.dekolis.com/engs33-bridge/hand-calc-1.png"
+    alt="Handwritten diagram and method-of-joints free-body equations for a symmetric 13-member minimal truss spanning 400 mm at 85 mm height under a 1000 N center point load, with zero-force members BC and FG labeled."
+    caption="My early conceptual design for minimizing member count for weight savings"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/engs33-bridge/hand-calc2.png"
+    alt="Handwritten table summarizing the MATLAB solution for all 13 truss members (AB through GH), showing tension or compression state, axial force, required width in 6 mm plywood, individual weights, and 136.06 g total mass."
+    caption="My early conceptual design calculations and final weight (136g)"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/engs33-bridge/early-arch-sketch.jpg"
+    alt="Digital hand sketch showing front, right, top, and isometric views of an early radial arch bridge concept."
+    caption="Early radial-arch concept sketch by another team member exploring truss openings and top bracing"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/engs33-bridge/sketch-hamlet.jpg"
+    alt="Hand-drawn bridge concept sketches on the bottom of a Hamlet Class Discussion Handout showing an inverted truss, an arch bridge elevation, and a radial arch sketch."
+    caption="Making good use of time in less interesting classes."
+  />
+</ImageGrid>
+
+Once we moved into SolidWorks, the architecture pivoted fast. Holden modeled a curved arch deck that dropped mid-span deflection to 2.6 mm at 1 kN in early FEA, so we threw out the flat deck and rebuilt twin arched side trusses around his curved deck profile. Clarifying that the 3 mm plywood's yield/ultimate strength was around 50–58.8 MPa (far higher than Phase II's conservative 4.82 MPa allowable stress) tempted us into aggressive lightweighting.
+
+Then, I started stripping mass: first cutting the outer under-deck stringers (213 g), then hollowing out nearly every internal web member of the side arches down to **172 g**. I got obsessed at this point and probably spent more than 30 hours over three days in the lab fighting mates in SolidWorks and pulling my hair out, and running simulation after simulation, even getting into design studies and writing MATLAB scripts to analyze the data.
+
+Unfortunately, while it looked great on the scale estimate, Stefan ran static FEA and flagged that our minimum factor of safety had dropped to **0.55**. That check pulled us back to reality. We could chase the lightest-bridge title, but we still MUST NOT collapse under 1 kN.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs33-bridge/overboard-172g-fea.jpg"
+  alt="SolidWorks displacement FEA plot of the hollowed 172 g arch bridge showing large red deflection across the mid-span deck."
+  caption="The 172 g web-stripped iteration (FOS 0.55)—too much mass removed from the arch"
+  width="80%"
+/>
+
+Over the next two days, we thickened the arch ribs back up (266 g, static FOS = 2 at 1 kN) and hunted down two sneaky FEA bugs that had been masking instability: one simulation had applied the load normal to the curved deck surface rather than vertically downward, and the thin curved deck hadn't been set as a proper solid body. With the boundary conditions fixed, 8 kN runs pinpointed severe compression along the roller-side top chord, and linear buckling FOS dropped below 1.0 without lateral restraint between the arches.
+
+# Final Architecture & Predictions
+
+To stop the twin arches from twisting out of plane under compression, I added cross-braced `X`-shaped top canopy panels tied into the arch ribs with mortise and tenon joints. My first canopy iteration used a 1.5 in circular actuator cutout, until Holden caught that the Instron shaft required the full 2 in × 2 in clearance. I again obsessed over removing as much material as possible that was contributing the least to buckling safety. Opening the middle into a 58.00 mm (2.28 in) window between two `X`-braces gave us the final "tic-tac-toe" layout at 450.00 mm overall length, 400.00 mm span, 77.00 mm width, and **283 g** modeled mass.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs33-bridge/engineering-drawing.png"
+  alt="SolidWorks 2D engineering drawing and wood-rendered isometric view of Team #4 Pier Pressure's bridge showing 450 mm length, 400 mm span, 77 mm width, 58 mm actuator cutout, 56.63 mm section height, and 283 g modeled weight."
+  caption="Final SolidWorks drawing with 2.28-inch actuator clearance and 283 g modeled weight"
+  width="95%"
+/>
+
+Because solid contact points at the pin and roller supports (R12.70) created artificial stress singularities in SolidWorks, a raw linear sweep (500–10,000 N) understated static capacity. Stepping through manual static studies at 1–4 kN while discounting pin hotspots put material yielding around **2.8 kN** (FOS = 1.7 at 1 kN), with predicted mid-span deflection of **1.282 mm** at 1 kN (0.641 mm at 500 N).
+
+Buckling governed our official Phase 3 prediction since the buckling simulation returned a **Load Factor of 1.8977 (1.89–1.9 kN)**, and this simulation also highlighted the upper truss members beside the roller-side canopy as the expected failure site.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs33-bridge/buckling-model-fea.png"
+  alt="SolidWorks Mode 1 linear buckling plot of the final bridge showing Load Factor 1.8977 and peak deformation along the upper arch truss and canopy."
+  caption="Buckling FEA predicting lateral truss instability at 1.9 kN (LF = 1.8977)"
+  width="85%"
+/>
+
+# Fabrication & Assembly
+
+Because every curve and slot lived on `*.dxf` sheets for 3 mm plywood, fabrication came down to two intense shop sessions:
+
+- **Laser-cutting sprint:** Cutting the panels was a two-person scramble to get all the ribs, curved deck layers, stringers, and canopy `X`-pieces off the bed quickly and clear the laser cutter for waiting teams (with a follow-up recut for stringers the next morning).
+- **All-hands gluing:** Curved decks don't sit flat on a workbench. Gluing and clamping required everyone paying attention—either holding a joint aligned under pressure or staying clear while tabs locked together.
+
+<ImageGrid lightbox="fabrication" width="95%">
+  <Figure
+    src="https://r2bucket.dekolis.com/engs33-bridge/laser-cut-dry-fit.jpg"
+    alt="Laser-cut 3 mm plywood arch side truss on a shop workbench with charred X-canopy pieces slotted in vertically, while a teammate dry-fits the curved deck behind it."
+    caption="Dry-fitting the laser-cut arch ribs, X-canopy cross-pieces, and curved deck"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/engs33-bridge/laser-cut-dry-fit-2.jpg"
+    alt="Close-up of hands fitting together the curved under-deck stringers, cross-beams, and one arched side truss on a workbench."
+    caption="Aligning the curved under-deck stringers and cross-beams with the side truss"
+  />
+</ImageGrid>
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs33-bridge/clamped-glue-up.jpg"
+  alt="Assembled arch bridge wrapped in red F-clamps, yellow bar clamps, and an Irwin clamp on blue shop paper during wood-glue curing."
+  caption="Clamping the curved deck, stringers, and arch trusses during wood-glue curing"
+  width="80%"
+/>
+
+After the clamps came off, between sanding, wood density variance, and laser kerf, the finished bridge weighed **271.5 g** on the scale (recorded as 271 g at testing)---12 g lighter than SolidWorks predicted. It turned out that there was another group going for lightest bridge, and they barely edged us out by just 10 g. There was a brief discussion of trying to sand away another 10 g of the bridge, but that was shut down quickly for fear of losing too much structural integrity (_"I will sand you"_ in the group chat).
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs33-bridge/scale-weight-271.jpg"
+  alt="Finished glued plywood arch bridge sitting on a digital lab scale reading 271.5 g."
+  caption="As-built bridge weighing 271.5 g on the Project Lab scale—12 g under CAD"
+  width="50%"
+/>
+
+# Load Testing & Failure Analysis
+
+https://youtu.be/2mHYE4BUnng
+
+On test day, the curved-arch bridge held **4.748 kN** and deflected just **0.6302 mm** at 1 kN---more than **2.5 times stronger** and **2× stiffer** than our Phase 3 SolidWorks numbers predicted:
+
+| Metric                | Phase 3 Predicted                   | Actual Test Result | Delta                          |
+| :-------------------- | :---------------------------------- | :----------------- | :----------------------------- |
+| **Maximum Load**      | 1.9 kN (buckling) / 2.8 kN (static) | **4.748 kN**       | +150% over buckling prediction |
+| **Deflection @ 1 kN** | 1.282 mm                            | **0.6302 mm**      | 2 times stiffer than modeled   |
+| **Mass**              | 283 g                               | **271 g**          | -12 g lighter as built         |
+
+Across the seven teams in the class, 271 g made ours the **second-lightest bridge** (only 10.4 g heavier than Group 7's 260.6 g bridge, which broke at 2.785 kN). Heavy box-girder designs reached 13–30.9 kN at 491–864 g, while our bridge hit 17.5 N/g (4.748 kN / 271 g).
+
+What happened physically matched our buckling plot almost perfectly---just much later than 1.9 kN. The bridge buckled **first along the upper truss members supporting the roller-side canopy**, right where the buckling analysis predicted. However, because the curved arch deck turned out far stiffer than the side trusses, the deck kept carrying load long after the upper truss kicked out laterally, climbing all the way to 4.748 kN before finally delaminating along the **single undoubled vertical stringer** under the center of the deck.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs33-bridge/post-test-buckled.jpg"
+  alt="Top-down post-test photo of the broken bridge on a workbench showing the upper arch truss buckled sideways beside the X-canopy."
+  caption="Post-test top view showing the roller-side upper truss buckle predicted by Mode 1 FEA"
+  width="50%"
+/>
+
+# Reflections & What Would Change in v2
+
+The biggest takeaway from comparing Phase 3 to test day is simple: **FEA lies**. As my electronics lab instructor likes to say, _"all models are wrong; some models are useful"_ (he didn't claim to have invented that; I know it's a common saying in engineering and statistics). SolidWorks missed peak load by 2.5x and deflection by 2x---partly from approximating orthotropic, multi-ply laser-cut plywood as an isotropic solid, partly from unmodeled wood-glue fillets stiffening every finger joint, and partly from support boundary conditions and kerf differences between CAD and the built 271 g structure. Yet the model was still deeply useful: it gave us a limit when I went too far trying to save weight; it exposed the 0.6 unbraced buckling trap when we tried to skimp on canopy members; and it predicted the exact upper-truss buckle location.
+
+If we built a v2 under the same rubric, we would probably just try to take off more weight since obviously we held more load than anticipated. But to realistically create a better bridge with a greater strength/weight ratio, a few other changes stood out from our Phase 4 reflection:
+
+1. **Reinforce the central truss member:** Doubling or laminating the upper truss members flanking the actuator gap would resist out-of-plane buckling with a marginal weight increase.
+2. **Double the center deck stringer:** Our outer two under-deck stringers were effectively doubled by the side-arch walls, leaving the lone middle stringer as the thin weak link where delamination finally happened.
+3. **Shift mass from deck to canopy and stringers:** The curved deck was over-built relative to the truss, so trading some deck mass into canopy bracing and stringer thickness would raise buckling load for the same ~270 g weight budget.
+
+Even without taking the class load record, the curved arch stood out cleanly enough that our bridge was put on display in the MShop display case the following term.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs33-bridge/thayer-display-case.jpg"
+  alt="Pier Pressure's laser-cut arch bridge displayed on a glass shelf labeled 8R.1 inside Thayer School's engineering showcase."
+  caption="Resting in the display case outside the MShop the following term"
+  width="85%"
+/>
