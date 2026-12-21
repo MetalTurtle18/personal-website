@@ -1,0 +1,88 @@
+---
+title: 'Getting Talia Moving: An FSAE Troubleshooting Rant'
+description: "Chasing pedal faults, an unbalanced cell, melted grounds, and mystery precharge drops while getting DFR's car running in fall 2026."
+summary: "Coming back from exchange in fall 2026, my main goal was getting Dartmouth Formula Racing's racecar Talia actually driving, which meant working through a long chain of hardware, wiring, and debugging surprises."
+pubDate: 2026-12-20
+author: 'Dorian Kolis'
+image:
+  url: 'https://r2bucket.dekolis.com/fsae-rant-fall-26/zoooom.JPG'
+  alt: "Rear three-quarter action shot of Dartmouth Formula Racing's #28 electric racecar Talia speeding down a racetrack in front of a metal guardrail, with rear internals exposed behind the driver and an overcast, wooded background."
+featured: true
+draft: false
+---
+
+import Figure from '../../components/Figure.astro';
+import ImageGrid from '../../components/ImageGrid.astro';
+
+This is an edited rant I made to an AI agent when trying to figure out what the heck I had spent my time doing the past quarter. I think it's kind of fun.
+
+Ok, let's see. For background: this car started fall 2024, and was supposed to race spring 2025. It was an empty chassis at FHE [(Formula Hybrid+Electric)](https://www.formula-hybrid.org) and had some parts thrown in but was not working by FSAE [(Formula SAE Electric)](https://www.fsaeonline.com). Then it was supposed to work in spring 2026, but did not pass inspection at FHE (I wasn't there this season because I was on exchange). So now we are in fall 2026, and I am back and going to MAKE SURE IT DRIVES.
+
+## Pedal Calibration and Taking the Pack Apart
+
+We assemble everything and the wheels won't move. Eventually we discover a throttle pedal calibration issue that causes the state machine to prevent entering drive because it thinks the pedals are pressed.
+
+The car drives (yay!), but quickly throws a permanent BMS fault that won't go away. From the BMS GUI it turns out there's a single cell module with extra low voltage. So we have to take the entire accumulator apart and replace that cell module.
+
+<Figure
+  src="https://r2bucket.dekolis.com/fsae-rant-fall-26/driving-yay.jpg"
+  alt="Dartmouth Formula Racing's #28 electric racecar driving on concrete outside a brick building marked Cummings FDC, piloted by a driver wearing a grey full-face helmet and black racing suit."
+  caption="The car drives!"
+/>
+
+Next comes a genuine mistake (not on my part, but maybe I should have been there to catch it as the lead). The new module is at a much higher voltage than the rest, which have been discharged a bit, so we need to charge them back up to rebalance. There's a charger issue because the charger will throw an error over CAN when the battery isn't precharged, but the battery won't precharge if there is an error sent over CAN because it latches errors for some reason---so we need to jury-rig some external LV power for the accumulator.
+
+<Figure
+  src="https://r2bucket.dekolis.com/fsae-rant-fall-26/charger-contraption.jpeg"
+  alt="Hand-drawn sketch of the charger box rigged with a laptop power supply, a random button, two Wago connectors, and a multimeter reading 34 mA spliced into the GLV+ and GLV- lines leading to the car's low-voltage harness, alongside HV cables to the car and a wall power cord."
+  caption="The charger fix (artist's rendering)"
+/>
+
+Ok, now it charges, but we run calculations and find that it will take upwards of 75 hours for the BMS to balance the cells at the 200 mA they can shunt. This is the mistake: we should have discharged the new cell to match first. So we have to take it apart AGAIN and now discharge it through a 1-ohm high-power resistor to get it down to match the other cells at around 3.7 volts.
+
+{/* <Figure
+  src="https://r2bucket.dekolis.com/fsae-rant-fall-26/"
+  alt=""
+  caption="Discharging the cell"
+/> */}
+
+## Throttle Limits and a Melted Nyloc Nut
+
+Now the accumulator is happy again! Next, there is a throttle limit. All software looks fine and there wasn't a soft limit. We look at the RMS GUI (for inverter settings) and notice there is a motor power torque limit based on motor temps, and we are right in between the start of the limiting and the upper total power cutoff. But the motors should be cold. So now we investigate the resolver cables coming into the inverters and see that the temp sense pin is in the wrong slot. Yay---with that fixed, we have more power. Now we go drive and...
+
+We are getting kicked out of precharge. We can't replicate it perfectly, but it seems it might be related to bumpy movements? The inertia switch is not tripping. Eventually we smell burning---oh no! It's ok: we find a nyloc nut with the nylon MELTED. It is the bolt that connects the battery negative to chassis ground. Somehow the nut that is supposed to hold the ring terminals tight to the metal is loose, so these rings are barely touching, creating super high resistance and therefore heating up the bolt so much it melts the nyloc nut---while also intermittently losing low-voltage power, explaining the other issues. After fixing this, we are solid enough to go to the first track day.
+
+<Figure
+  src="https://r2bucket.dekolis.com/fsae-rant-fall-26/melted-nyloc.JPG"
+  alt="Close-up of the battery-negative-to-chassis-ground bolt holding one red and one yellow ring crimp terminals showing the nyloc nut's brown nylon insert melted and deformed inside the nut."
+  caption="Melted nyloc nut"
+  width="94%"
+/>
+
+## First Track Day: The Red-Herring Fuse
+
+There's a complicated sequence of broken things today. We plug in the data logger that a new member had pinned. It doesn't work. I ask him if he pinned it right and ask to check it myself. He had pinned it mirrored. So I send him to go fix it while we drive without logging for now.
+
+<Figure
+  src="https://r2bucket.dekolis.com/fsae-rant-fall-26/data-logging-ish.jpg"
+  alt="Driver in a black helmet seated inside the open-nose racecar cockpit with a Dell laptop duct-taped across the chassis right behind the front coilover shocks to serve as an improvised data logger."
+  caption='Driving "without logging," but we really wanted to log some data so we did the next best thing'
+  width="80%"
+/>
+
+There are weird precharge interruptions. When we come in for inspection, we notice a blown fuse. It is labeled "dashboard." We don't have a dashboard, so we pull the fuse and remove the wire for dashboard. We also wiggle some wires around the shutdown circuit. Everything works for now.
+
+We put the repinned logger on and it still doesn't work. I look again at the logger pinout, and now I realize what happened: the wrongly pinned logger shorted power on the dashboard power, which it turns out is what we had been using to plug our logger into. That blew the fuse. When we took out the blown fuse, it was a red herring. Also, since we removed the wire, now the logger doesn't have power. So now all of this is fixed, but we aren't sure how we fixed the actual leaving-precharge issue.
+
+## Next Track Day: Blink-and-You-Miss-It Precharge Drops
+
+Next track day, we see in the logs that we are leaving precharge and immediately reentering it. It is not apparent from looking at the car because it leaves for a short enough time that the accumulator can't discharge to a low enough voltage for the ready-to-move light to turn off. We now suspect the issue is a loose connection on the shutdown circuit's way into the accumulator---a connector on our [accumulator connector board](/projects/dfr-accumulator-board) that is known to be smashed and broken---because it isn't latching, which it would if the shutdown circuit were breaking somewhere earlier where it is supposed to actually detect a safety thing.
+
+This is as far as the rant got, but I have an extra, non-electrical-related surprise:
+
+<Figure
+  src="https://r2bucket.dekolis.com/fsae-rant-fall-26/breaks.jpg"
+  alt="A drilled steel brake rotor sitting on tape on a workbench, heavily cracked and shattered across both the inner carrier and outer friction ring with a large section broken completely out."
+  caption='The problem that ended track day a.k.a. our "breaks"'
+  width="80%"
+/>
