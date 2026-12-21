@@ -17,5 +17,8 @@ export const documents: DocumentEntry[] = [
   { slug: 'meta-mesa-poster.pdf', r2Key: 'D%26D%20Table/meta-mesa-poster.pdf' },
   { slug: 'arcadia-final-report.pdf', r2Key: 'arcadia-welder/The_Engimanearing_Final_Report.pdf' },
   { slug: 'arcadia-presentation.pdf', r2Key: 'arcadia-welder/Final%20Presentation.pdf' },
-  { slug: 'engs26-inverted-pendulum-report.pdf', r2Key: 'Inverted%20Pendulum/ENGS_26_Final_Project_Report.pdf' }
+  {
+    slug: 'engs26-inverted-pendulum-report.pdf',
+    r2Key: 'Inverted%20Pendulum/ENGS_26_Final_Project_Report.pdf',
+  },
 ];

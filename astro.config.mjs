@@ -79,9 +79,9 @@ export default defineConfig({
                   children: [
                     {
                       type: 'text',
-                      value: 'link to heading'
-                    }
-                  ]
+                      value: 'link to heading',
+                    },
+                  ],
                 },
                 {
                   type: 'element',

@@ -54,26 +54,29 @@ const commitHash = COMMIT_REF?.slice(0, 7) || GITHUB_SHA?.slice(0, 7) || 'indev'
     </div>
     <div class="footer-detail">
       <div class="footer-attribution">
-        <span
-          >&copy; 2026{new Date().getFullYear() !== 2026 ? '–' + new Date().getFullYear() : ''} Dorian
-          Kolis</span
-        >
+        <span>
+          &copy; 2026{new Date().getFullYear() !== 2026 ? '–' + new Date().getFullYear() : ''}{' '}
+          Dorian Kolis
+        </span>
         <span class="separator">&bull;</span>
         <span>All Rights Reserved</span>
       </div>
       <div class="footer-build-info">
-        <span
-          >Built with <a href="https://astro.build" target="_blank" rel="noopener">Astro</a></span
-        >
+        <span>
+          Built with{' '}
+          <a href="https://astro.build" target="_blank" rel="noopener">
+            Astro
+          </a>
+        </span>
         <span class="separator"> • </span>
         <span>Deployed {formattedBuildDate}</span>
         <span class="separator"> • </span>
         <code class="commit-tag">{commitHash}</code>
       </div>
       <div class="footer-dev-links">
-        <a href="https://github.com/MetalTurtle18/personal-website" target="_blank" rel="noopener"
-          >View Source</a
-        >
+        <a href="https://github.com/MetalTurtle18/personal-website" target="_blank" rel="noopener">
+          View Source
+        </a>
         <span class="separator"> • </span>
         {!PREVIEW && <a href="https://preview.dekolis.com">View Preview Site</a>}
         {PREVIEW && <a href="https://dekolis.com">View Public (non-preview) Site</a>}

@@ -15,8 +15,9 @@ export function localSmartyPants() {
 // 2. Auto-set lightbox ids for groups of images
 export function lightboxIndexer() {
   return (tree) => {
-    // Make a new 6-digit hex id
-    const newLightboxId = () => Math.floor(Math.random() * 0xffffff).toString(16);
+    // Deterministic per-article counter (unlikely to collide with manual names)
+    let groupIndex = 0;
+    const newLightboxId = () => `_auto_${groupIndex++}`;
     let currentLightboxId = newLightboxId();
     let figureCounter = 1;
     visit(tree, 'mdxJsxFlowElement', (node) => {

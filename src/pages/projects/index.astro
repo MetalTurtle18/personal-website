@@ -24,30 +24,26 @@ const sortedProjects = allProjects.sort(
     </header>
 
     <section class="projects-grid">
-      {
-        sortedProjects.map((project, index) => (
-          <ContentCard
-            title={project.data.title}
-            description={project.data.description}
-            pubDate={project.data.pubDate}
-            chronoDate={project.data.chronoDate}
-            slug={project.id}
-            image={project.data.image}
-            type="projects"
-            draft={project.data.draft}
-            eagerLoading={index < 6}
-          />
-        ))
-      }
+      {sortedProjects.map((project, index) => (
+        <ContentCard
+          title={project.data.title}
+          description={project.data.description}
+          pubDate={project.data.pubDate}
+          chronoDate={project.data.chronoDate}
+          slug={project.id}
+          image={project.data.image}
+          type="projects"
+          draft={project.data.draft}
+          eagerLoading={index < 6}
+        />
+      ))}
     </section>
 
-    {
-      sortedProjects.length === 0 && (
-        <div class="empty-state">
-          <p>No projects yet. Check back soon!</p>
-        </div>
-      )
-    }
+    {sortedProjects.length === 0 && (
+      <div class="empty-state">
+        <p>No projects yet. Check back soon!</p>
+      </div>
+    )}
   </div>
 </Layout>
 

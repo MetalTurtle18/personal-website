@@ -18,18 +18,13 @@ function isActive(itemPath: string, currentPath: string): boolean {
 
 <nav class="navigation">
   <ul class="nav-list">
-    {
-      navItems.map((item) => (
-        <li>
-          <a
-            href={item.path}
-            class:list={['nav-link', { active: isActive(item.path, currentPath) }]}
-          >
-            {item.label}
-          </a>
-        </li>
-      ))
-    }
+    {navItems.map((item) => (
+      <li>
+        <a href={item.path} class:list={['nav-link', { active: isActive(item.path, currentPath) }]}>
+          {item.label}
+        </a>
+      </li>
+    ))}
   </ul>
 </nav>
 

@@ -31,7 +31,7 @@ const formattedUpdateDate = updateDate?.toLocaleDateString('en-US', {
   day: 'numeric',
 });
 
-const showUpdateDate = updateDate && (formattedUpdateDate !== formattedPubDate);
+const showUpdateDate = updateDate && formattedUpdateDate !== formattedPubDate;
 
 const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
   timeZone: 'UTC',
@@ -43,50 +43,44 @@ const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
 <Layout title={title}>
   {draft && <div class="draft-notice">This article is a draft.</div>}
   <article class="markdown-post">
-    {
-      image && (
-        <div class="hero-image">
-          <Image
-            src={image.url}
-            alt={image.alt}
-            inferSize={true}
-            loading="eager"
-            fetchpriority="high"
-          />
-        </div>
-      )
-    }
+    {image && (
+      <div class="hero-image">
+        <Image
+          src={image.url}
+          alt={image.alt}
+          inferSize={true}
+          loading="eager"
+          fetchpriority="high"
+        />
+      </div>
+    )}
     <header class="post-header">
       <h1 class="post-title">{title}</h1>
       {summary ? <h3 class="post-summary">{summary}</h3> : null}
       <div class="post-meta">
         <span>
           <time datetime={pubDate.toISOString()}>{formattedPubDate}</time>
-          {
-            showUpdateDate && (
-              <>
-                <span class="meta-separator"> • </span> <span>updated</span>{' '}
-                <time datetime={updateDate.toISOString()}>{formattedUpdateDate}</time>
-              </>
-            )
-          }
+          {showUpdateDate && (
+            <>
+              <span class="meta-separator"> • </span> <span>updated</span>{' '}
+              <time datetime={updateDate.toISOString()}>{formattedUpdateDate}</time>
+            </>
+          )}
           <span class="meta-separator"> • </span>
           <span class="author">{author}</span>
         </span>
       </div>
-      {
-        chronoDate && (
-          <div class="chrono-date">
-            <p>
-              <span>This subject of this article occurred in </span>
-              <time datetime={chronoDate.toISOString()}>{`${formattedChronoDate}.`}</time>{' '}
-              <a href="/blog/writing-project-articles#dating-new-articles-for-old-projects">
-                Learn more about how I sort articles chronologically.
-              </a>
-            </p>
-          </div>
-        )
-      }
+      {chronoDate && (
+        <div class="chrono-date">
+          <p>
+            <span>The subject of this article occurred in </span>
+            <time datetime={chronoDate.toISOString()}>{`${formattedChronoDate}.`}</time>{' '}
+            <a href="/blog/writing-project-articles#dating-new-articles-for-old-projects">
+              Learn more about how I sort articles chronologically.
+            </a>
+          </p>
+        </div>
+      )}
     </header>
     <div class="prose">
       <slot />
@@ -94,9 +88,15 @@ const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
   </article>
   <dialog class="lightbox-dialog" aria-label="Image lightbox">
     <div class="lightbox-content">
-      <button class="lightbox-close" aria-label="Close">&times;</button>
-      <button class="lightbox-prev" aria-label="Previous image">&#8249;</button>
-      <button class="lightbox-next" aria-label="Next image">&#8250;</button>
+      <button class="lightbox-close" aria-label="Close">
+        &times;
+      </button>
+      <button class="lightbox-prev" aria-label="Previous image">
+        &#8249;
+      </button>
+      <button class="lightbox-next" aria-label="Next image">
+        &#8250;
+      </button>
       <img class="lightbox-img" src="" alt="" />
       <div class="lightbox-caption"></div>
       <div class="lightbox-position"></div>
@@ -676,7 +676,9 @@ const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
   const btnNext = dialog?.querySelector<HTMLButtonElement>('.lightbox-next');
 
   if (dialog && lightboxImg) {
-    const allImages = Array.from(document.querySelectorAll<HTMLImageElement>('article .prose img, article .hero-image img'));
+    const allImages = Array.from(
+      document.querySelectorAll<HTMLImageElement>('article .prose img, article .hero-image img')
+    );
     const groupedImages = Map.groupBy(
       allImages,
       (img) => img.getAttribute('lightbox-id') ?? '_NULL_ID'

@@ -20,7 +20,7 @@ Clone the repo and run `npm install`.
 
 Similar to the development servers, there are two scripts to build in production or preview mode. Since production is the default for building:
 
-`npm run build` will build with `PREVIEW=false`, and 
+`npm run build` will build with `PREVIEW=false`, and
 
 `npm run build-draft` will build with `PREVIEW=true`.
 
@@ -38,7 +38,7 @@ The preview site is [deployed on Netlify](https://preview.dekolis.com/). This si
 
 ### Claude Code
 
-I am also using this as a chance to learn how to interact with agentic AI, specifically Claude Code. I am not happy about this, but I know I need to 
+I am also using this as a chance to learn how to interact with agentic AI, specifically Claude Code. I am not happy about this, but I know I need to
 have experience doing it.
 
 Update: it's nice for CSS
@@ -47,28 +47,28 @@ Update: it's nice for CSS
 
 Done with Claude Code. I tried OpenCode, and I much prefer it, though I can't really say why.
 
-I have moved to the Zed editor, which I like for its lightness and performance. Within Zed, there is a built-in agent and support for external agents. 
+I have moved to the Zed editor, which I like for its lightness and performance. Within Zed, there is a built-in agent and support for external agents.
 I have had more success using OpenCode from within Zed than using the Zed agent. Again, I'm not sure why.
 
 I have several options for models:
 
-* Zed has their own model aggregation service. As a student, I am entitled to $10/month of credits for a year from them. It gives access to all the common frontier models.
-* My most used has been OpenCode Zen, OpenCode's similar service. I have found success too with their free models.
-* I finally got around to playing with my school's AI offerings. It includes API access with the OpenAI API protocol, so I can actually use frontier models through there in any standard agents.
+- Zed has their own model aggregation service. As a student, I am entitled to $10/month of credits for a year from them. It gives access to all the common frontier models.
+- My most used has been OpenCode Zen, OpenCode's similar service. I have found success too with their free models.
+- I finally got around to playing with my school's AI offerings. It includes API access with the OpenAI API protocol, so I can actually use frontier models through there in any standard agents.
 
 In addition, I have been using OpenSpec to keep the agents organized.
 
-Overall, I am not a huge fan. I have made a couple feature additions using them, but I never feel very confident at the end. Most recently, I had 
-Claude Opus 5 do a major change to preprocess markdown to replace images with Astro-optimized images. After 25 minutes, I had a working prototype in 
-front of me. But, Claude really could not explain things well, and I could not decipher the mess of javascript it had created (maybe this says more 
+Overall, I am not a huge fan. I have made a couple feature additions using them, but I never feel very confident at the end. Most recently, I had
+Claude Opus 5 do a major change to preprocess markdown to replace images with Astro-optimized images. After 25 minutes, I had a working prototype in
+front of me. But, Claude really could not explain things well, and I could not decipher the mess of javascript it had created (maybe this says more
 about my understanding of web technologies---or javascript itself).
 
-I ended up scrapping it all and pivoting to a much simpler implementation of 
-writing Astro components direclty in MDX. I wrote all the code for the parsing, and realized how much fun I was having. I simply find no joy in asking 
-agents to write features for me. Writing that feature and a subsequent one to tag images for lightbox grouping reminded me that I actually did like 
+I ended up scrapping it all and pivoting to a much simpler implementation of
+writing Astro components direclty in MDX. I wrote all the code for the parsing, and realized how much fun I was having. I simply find no joy in asking
+agents to write features for me. Writing that feature and a subsequent one to tag images for lightbox grouping reminded me that I actually did like
 programming at one point and almost went all-in on being a software developer.
 
 Now the trouble is I will have to ask it to read my code and update the specs to keep in sync.
 
-I know I will have to continue using it to not fall behind. But maybe I can try to find ways to code the things I enjoy still. One thing I do know is 
+I know I will have to continue using it to not fall behind. But maybe I can try to find ways to code the things I enjoy still. One thing I do know is
 Claude can write all the CSS for me that it wants!

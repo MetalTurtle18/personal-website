@@ -18,29 +18,25 @@ const sortedPosts = allPosts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pu
     </header>
 
     <section class="posts-grid">
-      {
-        sortedPosts.map((post, index) => (
-          <ContentCard
-            title={post.data.title}
-            description={post.data.description}
-            pubDate={post.data.pubDate}
-            slug={post.id}
-            image={post.data.image}
-            type="blog"
-            draft={post.data.draft}
-            eagerLoading={index < 6}
-          />
-        ))
-      }
+      {sortedPosts.map((post, index) => (
+        <ContentCard
+          title={post.data.title}
+          description={post.data.description}
+          pubDate={post.data.pubDate}
+          slug={post.id}
+          image={post.data.image}
+          type="blog"
+          draft={post.data.draft}
+          eagerLoading={index < 6}
+        />
+      ))}
     </section>
 
-    {
-      sortedPosts.length === 0 && (
-        <div class="empty-state">
-          <p>No blog posts yet. Check back soon!</p>
-        </div>
-      )
-    }
+    {sortedPosts.length === 0 && (
+      <div class="empty-state">
+        <p>No blog posts yet. Check back soon!</p>
+      </div>
+    )}
   </div>
 </Layout>
 

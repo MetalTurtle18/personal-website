@@ -43,25 +43,26 @@ const hasFeaturedContent = featuredPosts.length > 0 || featuredProjects.length >
     <p>{bio}</p>
   </div>
 
-  {
-    hasFeaturedContent && (
-      <section class="featured-section">
-        {featuredProjects.length > 0 && (
-          <div class="featured-content">
-            <div class="featured-header">
-              <h2>Featured Projects</h2>
-              <a href="/projects" class="view-all-link">
-                View all projects →
-              </a>
-            </div>
-            <div class="featured-grid">
-              {featuredProjects.toSorted((a ,b) => {
-                var ta = a.data.chronoDate ?? a.data.pubDate
-                var tb = b.data.chronoDate ?? b.data.pubDate
+  {hasFeaturedContent && (
+    <section class="featured-section">
+      {featuredProjects.length > 0 && (
+        <div class="featured-content">
+          <div class="featured-header">
+            <h2>Featured Projects</h2>
+            <a href="/projects" class="view-all-link">
+              View all projects →
+            </a>
+          </div>
+          <div class="featured-grid">
+            {featuredProjects
+              .toSorted((a, b) => {
+                var ta = a.data.chronoDate ?? a.data.pubDate;
+                var tb = b.data.chronoDate ?? b.data.pubDate;
                 if (ta.getTime() < tb.getTime()) return 1;
                 if (ta.getTime() > tb.getTime()) return -1;
                 return 0;
-              }).map((project, index) => (
+              })
+              .map((project, index) => (
                 <ContentCard
                   title={project.data.title}
                   description={project.data.description}
@@ -74,26 +75,28 @@ const hasFeaturedContent = featuredPosts.length > 0 || featuredProjects.length >
                   eagerLoading={index < 4}
                 />
               ))}
-            </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {featuredPosts.length > 0 && (
-          <div class="featured-content">
-            <div class="featured-header">
-              <h2>Featured Posts</h2>
-              <a href="/blog" class="view-all-link">
-                View all posts →
-              </a>
-            </div>
-            <div class="featured-grid">
-              {featuredPosts.toSorted((a ,b) => {
-                var ta = a.data.chronoDate ?? a.data.pubDate
-                var tb = b.data.chronoDate ?? b.data.pubDate
+      {featuredPosts.length > 0 && (
+        <div class="featured-content">
+          <div class="featured-header">
+            <h2>Featured Posts</h2>
+            <a href="/blog" class="view-all-link">
+              View all posts →
+            </a>
+          </div>
+          <div class="featured-grid">
+            {featuredPosts
+              .toSorted((a, b) => {
+                var ta = a.data.chronoDate ?? a.data.pubDate;
+                var tb = b.data.chronoDate ?? b.data.pubDate;
                 if (ta.getTime() < tb.getTime()) return 1;
                 if (ta.getTime() > tb.getTime()) return -1;
                 return 0;
-              }).map((post, index) => (
+              })
+              .map((post, index) => (
                 <ContentCard
                   title={post.data.title}
                   description={post.data.description}
@@ -109,12 +112,11 @@ const hasFeaturedContent = featuredPosts.length > 0 || featuredProjects.length >
                   }
                 />
               ))}
-            </div>
           </div>
-        )}
-      </section>
-    )
-  }
+        </div>
+      )}
+    </section>
+  )}
 </Layout>
 
 <style>

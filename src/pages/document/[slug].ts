@@ -12,7 +12,9 @@ export const GET: APIRoute = async ({ props }) => {
   const response = await fetch(props.fileUrl as string);
 
   if (!response.ok) {
-    return new Response('Document not found', { status: 404 });
+    throw new Error(
+      `Failed to fetch document from ${props.fileUrl}: ${response.status} ${response.statusText}`
+    );
   }
 
   const buffer = await response.arrayBuffer();
