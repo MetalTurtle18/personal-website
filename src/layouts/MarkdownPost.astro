@@ -49,6 +49,7 @@ const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
           src={image.url}
           alt={image.alt}
           inferSize={true}
+          sizes="(max-width: 800px) 100vw, 800px"
           loading="eager"
           fetchpriority="high"
         />
@@ -701,6 +702,13 @@ const formattedChronoDate = chronoDate?.toLocaleDateString('en-US', {
       currentIndex = index;
       currentId = id;
       const img = currentGroup[index];
+      if (img.srcset) {
+        lightboxImg!.sizes = '90vw';
+        lightboxImg!.srcset = img.srcset;
+      } else {
+        lightboxImg!.removeAttribute('sizes');
+        lightboxImg!.removeAttribute('srcset');
+      }
       lightboxImg!.src = img.src;
       lightboxImg!.alt = img.alt;
       if (lightboxCaption) {
