@@ -1,0 +1,176 @@
+---
+title: 'Transistor AM Radio Receiver'
+pubDate: 2026-12-22
+description: 'Designing, simulating, and breadboarding a discrete-NMOS superheterodyne AM radio receiver'
+summary: 'For my ENGS 61 analog electronics project, I designed and breadboarded a 5 V all-NMOS superheterodyne AM receiver using SD5000N transistor arrays, a 455 kHz ceramic IF filter, and a TN0104 headphone buffer, later adding a discrete BJT local oscillator.'
+author: 'Dorian Kolis'
+featured: true
+draft: false
+image:
+  url: 'https://r2bucket.dekolis.com/engs61-am-radio/breadboard-leads.jpg'
+  alt: 'Top-down workbench photo of the breadboarded ENGS 61 all-NMOS AM radio receiver showing two SD5000N arrays and the orange 455 kHz ceramic filter.'
+---
+
+import Figure from '../../components/Figure.astro';
+import ImageGrid from '../../components/ImageGrid.astro';
+
+This was my final project for ENGS 61 (Intermediate Electrical Circuits) at Dartmouth in Fall 2026. The goal was to design, simulate in LTspice, and breadboard a working amplitude-modulated (AM) radio receiver from discrete NMOS transistors on a single $5\text{ V}$ rail---no op-amps, no radio receiver ICs, and no microcontrollers.
+
+We had enough IF filters for everyone in the class to work in pairs, so everything physical was done with a partner, but we ended up going with my simulated design, and I spent many late hours in the lab alone fighting the components. Instead of stopping at a simple direct-conversion envelope detector, I built the full superheterodyne architecture: a two-stage RF low-noise amplifier (LNA), a switching cascode mixer, a $455\text{ kHz}$ ceramic intermediate-frequency (IF) bandpass filter, an active source-follower envelope detector, a two-stage audio preamp, and a high-current headphone driver. After the term ended, I also tacked on a two-transistor BJT astable multivibrator so the receiver could generate its own tunable local oscillator (LO) without staying tethered to a bench waveform generator.
+
+# Contents
+
+# Specifications & Receiver Architecture
+
+Broadcast AM operates across roughly $550\text{ kHz}$ to $1.72\text{ MHz}$ in $10\text{ kHz}$ channels, capping the audio modulation frequency at $f_m < 5\text{ kHz}$ so sidebands do not spill into neighboring stations:
+
+$$
+V_{\text{mod}}(t) = \left[1 + m \cos(2\pi f_m t)\right] A_c \cos(2\pi f_c t)
+$$
+
+For the course design target, we characterized the receiver around a $1.4\text{ MHz}$ carrier with $40\%$ modulation depth ($m = 0.4$) and expected antenna carrier amplitudes between $2.5\text{ mV}$ ($-33\text{ dBm}$) and $25\text{ mV}$ ($-13\text{ dBm}$)—corresponding to $1\text{ mV}$ to $10\text{ mV}$ of demodulated envelope amplitude. On the output side, the receiver needed to clear at least $25\text{ mV}$ of audio amplitude at the $2.5\text{ mV}$ carrier input (a minimum system envelope gain of $25\times$), with an upper-end target of delivering up to $1\text{ mW}$ ($\approx 250\text{ mV}$ peak) into $32\,\Omega$ headphones. These gain and power requirements were specified and calculated in the first phase submission for the project.
+
+Everything active in the core receiver runs off $V_{DD} = 5\text{ V}$ using only two NMOS parts and E-6 series passives:
+
+- **`SD5000N` (Linear Integrated Systems):** Quad matched NMOS array with high $g_m$ and high $f_T$, used for every RF, mixer, IF, detector, and audio preamp stage (with the substrate tied to ground).
+- **`TN0104` (Microchip):** Higher-current discrete NMOS rated up to $1\text{ W}$ dissipation (body hardwired to source), reserved for driving the low-impedance headphone load.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs61-am-radio/ltspice-schematic.png"
+  alt="Full LTspice schematic (FULL_SYSTEM.asc) of the 5 V all-NMOS superheterodyne AM receiver showing the modulated input source, two-stage RF LNA, cascode switching mixer, 455 kHz ceramic filter, envelope detector, two-stage audio preamp, and TN0104 headphone buffer."
+  caption="Complete LTspice schematic (FULL_SYSTEM.asc) of the superheterodyne receive chain, as built (corrected components to real available values)"
+  width="98%"
+/>
+
+| Stage                 | Topology                             | Devices                | Key Component Values                                                                                                                                      |
+| :-------------------- | :----------------------------------- | :--------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **RF LNA**            | 2-stage degenerated common-source    | `SD5000N` (`M2`, `M4`) | $100\text{ k}\Omega$ bias, $10\text{ k}\Omega$ drains, $47\,\Omega$ degeneration, $22\text{ pF}$ in / $100\text{ pF}$ out                                 |
+| **Mixer**             | Switching cascode                    | `SD5000N` (`M5`, `M6`) | $100\text{ k}\Omega / 47\text{ k}\Omega$ divider bias, $2.2\text{ k}\Omega$ drain, $47\,\Omega$ degeneration, $f_{LO} = f_{\text{tune}} - 450\text{ kHz}$ |
+| **IF Filter**         | Ceramic AM discriminator             | `SFP 455H` (`X1`)      | $455\text{ kHz}$ center, $\sim 2\text{ k}\Omega$ source/load (`R13`/`R14` = $2.2\text{ k}\Omega$), $3.3\text{ nF}$ AC couple                              |
+| **Envelope Detector** | Active source-follower peak detector | `SD5000N` (`M3`)       | $100\text{ k}\Omega$ gate bias, $680\text{ k}\Omega \parallel 33\text{ nF}$ RC load, $47\text{ nF}$ AC couple                                             |
+| **Audio Preamp**      | 2-stage common-source                | `SD5000N` (`M7`, `M8`) | $100\text{ k}\Omega$ bias, $10\text{ k}\Omega$ drains, $330\,\Omega$ and $680\,\Omega$ ($+1\text{ nF}$ bypass) source                                     |
+| **Headphone Driver**  | Common-drain source follower         | `TN0104` (`M1`)        | $22\,\Omega$ drain limit, $47\,\Omega$ source bias, $47\ \mu\text{F}$ DC block into $32\,\Omega$                                                          |
+
+Cleaning up the schematic like this after getting the radio working was enjoyable. I already knew it worked, so I could just make it look pretty.
+
+# Circuit Design & LTspice Simulation
+
+## RF Front-End & Heterodyne Mixing
+
+In Phase I, I started with a direct-conversion chain, where an LNA fed the envelope detector directly. Moving to the Phase II superheterodyne architecture adds frequency translation and sharp selectivity before demodulation. The project description suggests the direct-conversion receiver as a stopping point if all else fails and the superheterodyne architecture never works, but, luckily, ours did.
+
+Two cascaded common-source `SD5000N` stages (`M2` and `M4`) amplify the incoming $1.4\text{ MHz}$ signal first. A $100\text{ k}\Omega$ diode-connected feedback resistor (`R5`) biases `M2` in saturation, and its drain node directly sets the gate bias for `M4`. Both stages use $47\,\Omega$ source degeneration (`R4`, `R9`)—trading a bit of peak gain for better linearity—while $C_3 = 22\text{ pF}$ and $C_5 = 100\text{ pF}$ AC-couple the RF signal and roll off low-frequency noise. At every stage of the radio, I ran frequency sweeps in LTspice to make sure I wasn't cutting out usable range with the AC-coupling capacitor.
+
+The amplified RF feeds the lower common-source device (`M5`) of a switching cascode mixer (`M5`/`M6`). An external local oscillator (`V3`, switching between $0.8\text{ V}$ and $4.4\text{ V}$) gates the upper cascode transistor `M6` on and off at:
+
+$$
+f_{LO} = f_{\text{tune}} - 450\text{ kHz}
+$$
+
+For a $1.4\text{ MHz}$ carrier, setting $f_{LO} = 950\text{ kHz}$ mixes the modulated carrier down to a $450\text{ kHz}$ difference product inside the passband of the `SFP 455H` ceramic discriminator (`X1`, nominally $455\text{ kHz}$ with roughly $7\text{ kHz}$ bandwidth). Our last homework assignment before this was to fully calculate the product of sine waves in the small signal model of this mixer, where I was able to prove to myself that this difference product exists. I parameterized it in LTspice for easy tuning in the simulation. Because the ceramic filter is specified for $\sim 2\text{ k}\Omega$ Thevenin source and load impedances, both the mixer drain resistor (`R13`) and the filter termination (`R14`) are set to $2.2\text{ k}\Omega$.
+
+A mixer-stage FFT simulation (`FULL_SYSTEM.fft`, $100\text{ kHz}$ to $100\text{ MHz}$) confirms the frequency translation before the IF filter cleans up the spectrum: the amplified RF input `V(vout_rf2)` (red) peaks at $1.4\text{ MHz}$, the mixer output `V(vout_mix)` (blue) peaks near the signal input $1.4\text{ MHz}$, the LO input $950\text{ kHz}$, and the desired $455\text{ kHz}$ difference product, along with all the harmonics, and the filter output `V(vout_if)` (green) shows the sharp bandpass filtering out upper mixing products and leaving only the $455\text{ kHz}$ modulated signal.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs61-am-radio/ltspice-fft-new.png"
+  alt="LTspice FFT plot (FULL_SYSTEM.fft) from 100 kHz to 100 MHz showing V(vout_rf2) peaking at 1.4 MHz, V(vout_mix) with peaks at 455 kHz, 950 kHz, 1.4 MHz, and harmonics, and V(vout_if) isolating the 455 kHz IF signal."
+  caption="Mixer-stage FFT (FULL_SYSTEM.fft) comparing the 1.4 MHz RF input V(vout_rf2), raw mixer output V(vout_mix), and 455 kHz ceramic filter output V(vout_if)"
+  width="90%"
+/>
+
+## Envelope Detection & Audio Amplification
+
+After the IF filter strips out the LO feedthrough and mixing images, `C4` ($3.3\text{ nF}$) couples the $450\text{ kHz}$ IF waveform into `M3`, an `SD5000N` wired as a common-drain envelope detector. Whenever the positive IF swings push $V_{GS} > V_{TH}$, `M3` conducts and charges `C2` ($33\text{ nF}$); as the carrier drops, `M3` cuts off and `R7` ($680\text{ k}\Omega$) discharges `C2`. That relatively heavy RC time constant ($22.4\text{ ms}$, $f_{-3\text{dB}} \approx 7.1\text{ Hz}$) strongly suppresses $450\text{ kHz}$ carrier ripple at the cost of attenuating the demodulated envelope down to roughly $16\text{ mV}_{pp}$, which the subsequent audio preamp makes up for.
+
+Because the detector output (`vout_env`) sits around $2.96\text{ V}$ DC with only a few millivolts of audio swing, it passes through a $47\text{ nF}$ DC-blocking capacitor (`C8`) into a second two-stage `SD5000N` common-source preamp (`M7`, `M8`). I added a $1\text{ nF}$ bypass capacitor (`C7`) between the two stages of the preamp to filter out noise I was seeing. Then `M1`, the `TN0104` source-follower power stage, buffers the signal through a $47\ \mu\text{F}$ coupling capacitor (`C1`) into the headphones. A $22\,\Omega$ resistor (`R3`) on the `TN0104` drain limits the current.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs61-am-radio/ltspice-waveforms.png"
+  alt="LTspice transient simulation waveforms (FULL_SYSTEM.raw) across 1 ms showing V(vinrf), V(vout_rf2), V(vout_if), V(vout_env), V(vout_pre2), and V(vout) across the 32 ohm headphone load."
+  caption="Simulated node waveforms in FULL_SYSTEM.raw for a 2.5 mV, 1.4 MHz carrier with 40% AM modulation at 2.4 kHz"
+  width="98%"
+/>
+
+In the `FULL_SYSTEM.raw` transient simulation above (a $2.5\text{ mV}$, $1.4\text{ MHz}$ carrier modulated $40\%$ by a $2.4\text{ kHz}$ sine wave, giving a $7\text{ mV}_{pp}$ max RF swing and a $2\text{ mV}_{pp}$ envelope):
+
+- **RF LNA output (`vout_rf2`):** Amplified to roughly $1.04\text{ V}\text{–}1.92\text{ V}$ ($\approx 880\text{ mV}_{pp}$ peak envelope swing around a $1.48\text{ V}$ DC bias).
+- **IF filter output (`vout_if`):** Down-converted $450\text{ kHz}$ carrier swinging up to roughly $\pm 170\text{ mV}$ after the $2.2\text{ k}\Omega$ divider/filter attenuation.
+- **Envelope detector (`vout_env`):** Demodulated $2.4\text{ kHz}$ audio riding at $2.963\text{ V}$ DC with roughly $16\text{ mV}_{pp}$ ($\sim 8\text{ mV}$ amplitude) swing.
+- **Audio preamp (`vout_pre2`):** Boosted to $\sim 2.26\text{ V}\text{–}3.10\text{ V}$ ($\approx 840\text{ mV}_{pp}$).
+- **Headphone output (`vout`):** Clean AC-coupled audio across the $32\,\Omega$ load reaching roughly $\pm 220\text{ mV}$ ($\sim 440\text{ mV}_{pp}$), yielding an LTspice `.meas TOTAL_GAIN` (`VOUT_PP / VINRF_PP`) of **$63$ ($35\text{ dB}$)**—well above the $25\text{ mV}$ minimum output amplitude requirement.
+
+# Breadboard Build & Post-Project Local Oscillator
+
+We built the entire receiver on a solderless breadboard using two 14-pin DIP `SD5000N` packages---one holding the RF LNA and mixer transistors, and the second holding the envelope detector and audio preamp---with the orange `SFP 455H` ceramic filter bridging the two halves and the `TN0104` + $47\ \mu\text{F}$ coupling capacitor at the output end. Large green electrolytic caps on the supply rails and trimmed component leads kept supply ripple and parasitic inductance manageable.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs61-am-radio/breadboard-annotated.jpg"
+  alt="Annotated top-down photo of the assembled ENGS 61 AM radio breadboard labeling the RF input, power and bypass capacitors, LO input, SD5000N #1 (LNA + mixer), 455 kHz IF filter, SD5000N #2 (detector + audio amp), TN0104 headphone driver, and headphone output."
+  caption="Annotated breadboard layout from the Phase II submission mapping each stage from RF input to headphone driver"
+  width="75%"
+/>
+
+<ImageGrid lightbox="breadboard-build" width="98%">
+  <Figure
+    src="https://r2bucket.dekolis.com/engs61-am-radio/rf-mixer-if-closeup.jpg"
+    alt="Close-up of the first SD5000N DIP IC implementing the two-stage RF LNA and cascode mixer, wired directly into the orange three-pin SFP 455H 455 kHz ceramic filter."
+    caption="Front-end SD5000N (RF LNA + mixer) feeding the SFP 455H ceramic IF filter"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/engs61-am-radio/detector-audio-closeup.jpg"
+    alt="Close-up of the SFP 455H ceramic filter output feeding the second SD5000N IC for envelope detection and two-stage audio preamplification, followed by the TO-92 TN0104 and 47 uF output capacitor."
+    caption="Envelope detector, two-stage audio preamp (second SD5000N), and TN0104 headphone stage"
+  />
+</ImageGrid>
+
+During the course itself, I fed the mixer's LO from a bench arbitrary waveform generator (AWG). Once the term wrapped up, I wanted the board to be self-contained, so I added a two-transistor BJT astable multivibrator on another breadboard I clipped on with a trimpot so I could tune the LO frequency on the go without bench equipment.
+
+<Figure
+  src="https://r2bucket.dekolis.com/engs61-am-radio/breadboard-astable-lo.jpg"
+  alt="Close-up of the post-project two-BJT astable multivibrator local oscillator on the lower breadboard strip, featuring two TO-92 transistors, yellow timing capacitors, resistors, and a blue multi-turn trimpot."
+  caption="Post-project discrete BJT astable multivibrator LO with multi-turn tuning pot"
+  width="60%"
+/>
+
+# Bench Testing & Surprises
+
+Testing went in two directions: playing real music from a laptop through an Analog Discovery 2 (AD2) acting as a low-power AM transmitter, and hunting for real over-the-air AM stations.
+
+On the bench with the AD2 acting as a "low-power pirate station" feeding a modulated $1.4\text{ MHz}$ carrier, the receiver worked cleanly and drove both standard $32\,\Omega$ mono headphones (one ear) and $64\,\Omega$ floating stereo headphones without trouble. I simply clipped a long banana connector test lead (or multiple) onto the input as an antenna.
+
+In the bench oscilloscope capture below, Channel 1 shows the AM-modulated input carrier from a benchtop waveform generator (`Pk-Pk(1): 41 mV`) and Channel 2 shows the recovered $\sim 2.4\text{ kHz}$ demodulated audio output (`Pk-Pk(2): 147 mV`). On the final Phase II submission, we reported the LTspice reference gain (`VOUT_PP / VINRF_PP`) as $63$ ($35\text{ dB}$) and the measured gain as-built as $39.4\text{ dB}$ (there was an $11\times$ attenuation before the `41 mVpp` / `147 mVpp` scope measurement point).
+
+<ImageGrid lightbox="bench-testing" width="98%">
+  <Figure
+    src="https://r2bucket.dekolis.com/engs61-am-radio/scope-measured.png"
+    alt="Keysight DSOX1204G oscilloscope screenshot showing Channel 1 AM-modulated input carrier (Pk-Pk 41 mV) and Channel 2 demodulated audio sine output (Pk-Pk 147 mV at approximately 2.4 kHz)."
+    caption="Measured bench scope capture: AM input carrier (Ch 1, 41 mVpp) and demodulated audio output (Ch 2, 147 mVpp)"
+  />
+  <Figure
+    src="https://r2bucket.dekolis.com/engs61-am-radio/breadboard-leads.jpg"
+    alt="Wide overhead photo of the breadboard with long twisted wire leads extending out for power, local oscillator, headphone output, and antenna connections."
+    caption="Bench setup using long twisted wire leads in place of a tuned front-end LC tank"
+  />
+</ImageGrid>
+
+Real broadcast AM proved much harder. Even after carrying the breadboard down to an older basement room in Thayer, where our professor suggested clipping onto an old radiator pipe jutting out of the floor to use the building plumbing as an antenna (Thayer has some really weird really old buildings with lots of legacy stuff all around), I never managed to pull in a live commercial station clearly over the ambient noise.
+
+A few things stood out along the way:
+
+- **ESD is unforgiving on the `SD5000N`:** At least one `SD5000N` died mid-build, costing hours of debugging before we isolated the dead channel and swapped the chip. AND WE DID intentionally ground ourselves before touching the breadboard.
+- **Breadboard gain loss:** Depending on the operating point and test setup, the breadboard generally lost roughly half of the gain LTspice predicted---a reminder of the rule our lab instructor loves to quote: _"All models are wrong. Some models are useful."_ Breadboard stray capacitance, unshielded leads, and component tolerances take a real bite out of $1.4\text{ MHz}$ RF gain. But, curiously, our final gain seemed to be spot-on.
+- **Discrete astable LO:** The post-project BJT astable oscillator technically worked for tuning, but its square-ish shape and phase and frequency drift were noticeably rougher than the clean bench AWG LO.
+
+## Bench Demo
+
+https://youtu.be/MtqHckVGHAk
+
+# Takeaways & What I'd Change Next
+
+Building a heterodyne receiver entirely out of discrete transistors makes every textbook trade-off immediately physical (and is why I loved this project so much to conclude the term of learning about transistor circuits). Source degeneration costs RF gain to buy linearity (ah so that explains that curve we drew in class); $2.2\text{ k}\Omega$ filter matching dictates mixer drain impedance (ah so that explains why we care about Thevenin equivalent resistance so much---ok, well, just one reason); and a $20\text{ pF}$ breadboard parasitic shifts nodes that looked effortless in SPICE (ah, so that's why we have to care about every little capacitor in the circuit at high frequency).
+
+If I revisit this design for a v2:
+
+1. Build a proper onboard oscillator instead of an astable multivibrator.
+2. Put effort into the antenna and input filtering to get cleaner and weaker signals in.
+3. Move off the solderless breadboard onto a ground-planed PCB. Tighter RF routing, proper bypassing, and ESD protection diodes on the IO could recover some of the lost RF gain.
